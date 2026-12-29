@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Connect Threat Check</title><link rel="stylesheet" href="style.css"></head>
+<body class="connect">
+<main class="card">
+  <header><img src="icons/icon.svg" alt="" width="40" height="40"><div><h1>Connect Threat Check</h1><p id="state">Link this browser to your account on the platform.</p></div></header>
+  <form id="form">
+    <ol>
+      <li>Open <a id="keys" target="_blank" rel="noopener">API access on the platform</a> and sign in.</li>
+      <li>Type a name such as "Browser" and select <b>Create key</b>.</li>
+      <li>Copy the key and paste it here.</li>
+    </ol>
+    <label for="key">API key</label>
+    <div class="row"><input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="tip_..." required><button>Connect</button></div>
+  </form>
+  <p id="message" role="status"></p>
+  <button type="button" class="second" id="disconnect" hidden>Disconnect this browser</button>
+  <section>
+    <h2>How to use it</h2>
+    <ul>
+      <li>Type or search for a web address, domain, IP address or file hash. A small popup at the bottom right shows the risk.</li>
+      <li>Right-click a link and choose <b>Check this link</b>.</li>
+      <li>Select a domain, IP address or file hash, right-click it and choose <b>Check selected text</b>.</li>
+      <li>Select the toolbar button to check the site you are on, or to type something.</li>
+    </ul>
+    <h2>What it sends</h2>
+    <p>These go to the platform with your account: addresses you type, searches that are only an address, domain, IP address or file hash, addresses that fail to open, and what you check yourself. <b>Every user of the platform can see them in the activity log</b>, and they may be sent to the threat sources your administrator has set up.</p>
+    <p>Other searches, links that open normally, internal addresses and page contents are not sent. In automatic checks, the part of an address after "?" is left out. You can switch automatic checks off in the toolbar popup.</p>
+  </section>
+</main>
+<script type="module" src="connect.js"></script>
+</body>
+</html>
