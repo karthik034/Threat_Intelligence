@@ -1,7 +1,7 @@
-{% if page.has_other_pages %}
-<p class="pages">
-  {% if page.has_previous %}<a href="?{% if page.query %}{{ page.query }}&amp;{% endif %}page={{ page.previous_page_number }}">Previous</a>{% endif %}
-  Page {{ page.number }} of {{ page.paginator.num_pages }}
-  {% if page.has_next %}<a href="?{% if page.query %}{{ page.query }}&amp;{% endif %}page={{ page.next_page_number }}">Next</a>{% endif %}
-</p>
+{% load ui %}{% if page.has_other_pages %}
+<nav class="pages" aria-label="Pages">
+  <span>{{ page.start_index }} to {{ page.end_index }} of {{ page.paginator.count }}</span>
+  {% if page.has_previous %}<a class="button second" href="?{% if page.query %}{{ page.query }}&amp;{% endif %}page={{ page.previous_page_number }}">Previous</a>{% endif %}
+  {% if page.has_next %}<a class="button second" href="?{% if page.query %}{{ page.query }}&amp;{% endif %}page={{ page.next_page_number }}">Next</a>{% endif %}
+</nav>
 {% endif %}

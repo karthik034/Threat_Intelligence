@@ -1,0 +1,2 @@
+{{ errors }}
+{% for field, errors in fields %}{% include 'django/forms/field.html' %}{% if forloop.last %}{% for hidden in hidden_fields %}{{ hidden }}{% endfor %}{% endif %}{% endfor %}

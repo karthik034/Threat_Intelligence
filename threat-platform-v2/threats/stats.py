@@ -30,6 +30,9 @@ def summary(days):
         kinds[kind] += 1
         if verdict == Event.Verdict.MALICIOUS:
             sources[source] += 1
+    before = Event.objects.filter(created_at__gte=since - timedelta(days=int(days)), created_at__lt=since)
+    earlier = before.filter(kind=Event.Kind.CHECK)
+    pending = Report.objects.filter(status=Report.Status.PENDING)
     return {
         'days': int(days), 'total': sum(verdicts.values()),
         'verdicts': {v: verdicts[v] for v in VERDICTS},
@@ -37,7 +40,12 @@ def summary(days):
         'types': [{'key': key, 'label': str(label), 'count': kinds[key]} for key, label in IndicatorType.choices],
         'sources': [{'key': key, 'label': key, 'count': count} for key, count in sources.most_common(6)],
         'failed_logins': events.filter(kind=Event.Kind.LOGIN_FAILED).count(),
-        'pending_reports': Report.objects.filter(status=Report.Status.PENDING).count(),
+        'previous': {
+            'total': earlier.count(), 'malicious': earlier.filter(verdict=Event.Verdict.MALICIOUS).count(),
+            'failed_logins': before.filter(kind=Event.Kind.LOGIN_FAILED).count()},
+        'pending_reports': pending.count(),
+        'pending': [{'id': r.pk, 'title': r.title, 'severity': r.severity, 'label': r.get_severity_display()}
+                    for r in pending.order_by('created_at')[:6]],
         'latest': [{'date': timezone.localtime(e.created_at).strftime('%d %b, %H:%M'), 'employee': e.username,
                     'indicator': e.indicator, 'source': e.source}
                    for e in checks.filter(verdict=Event.Verdict.MALICIOUS)[:6]],

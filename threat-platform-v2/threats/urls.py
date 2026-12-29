@@ -6,6 +6,7 @@ from .forms import LoginForm
 
 urlpatterns = [
     path('', views.home, name='home'),
+    path('guide/', views.guide, name='guide'),
     path('login/', LoginView.as_view(authentication_form=LoginForm, redirect_authenticated_user=True), name='login'),
     path('logout/', LogoutView.as_view(), name='logout'),
     path('password/', views.ChangePassword.as_view(), name='password_change'),

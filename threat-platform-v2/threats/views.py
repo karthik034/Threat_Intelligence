@@ -20,7 +20,7 @@ from .api import create_key
 from .checker import find_reports
 from .forms import (
     ApiKeyForm, CheckForm, CommentForm, EmployeeCreateForm, EmployeeEditForm, FeedForm, LogFilterForm, ReportForm,
-    ReviewForm, RuleForm,
+    ReviewForm, RuleForm, short_password_help,
 )
 from .indicators import strip_www
 from .models import Event, Feed, IndicatorType, Report, Rule, User
@@ -44,6 +44,11 @@ def home(request):
 
 
 @login_required
+def guide(request):
+    return render(request, 'threats/guide.html')
+
+
+@login_required
 def check(request):
     feeds.update_if_due()
     form = CheckForm(request.POST or None)
@@ -55,6 +60,7 @@ def check(request):
         if kind != IndicatorType.HASH and result.verdict == Event.Verdict.SAFE:
             host = f'[{value}]' if ':' in value else value
             context['link'] = value if kind == IndicatorType.URL else f'https://{host}'
+    context['recent'] = request.user.event_set.filter(kind=Event.Kind.CHECK)[:5]
     return render(request, 'threats/check.html', context)
 
 
@@ -107,7 +113,28 @@ def dashboard_data(request):
 
 @admin_required
 def employees(request):
-    return render(request, 'threats/employees.html', {'page': page_of(request, User.objects.order_by('username'))})
+    people = User.objects.order_by('username')
+    query = request.GET.get('q', '').strip()
+    if query:
+        people = people.filter(Q(username__icontains=query) | Q(first_name__icontains=query)
+                               | Q(last_name__icontains=query) | Q(department__icontains=query))
+    return render(request, 'threats/employees.html', {'page': page_of(request, people), 'q': query})
+
+
+EMPLOYEE_SECTIONS = {
+    'Account': ['username', 'password1', 'password2'],
+    'Person': ['first_name', 'last_name', 'email', 'phone', 'address'],
+    'Job': ['department', 'job_description', 'salary'],
+    'Access': ['is_staff', 'is_active'],
+}
+
+
+def employee_form(request, form, **context):
+    sections = [(name, [form[field] for field in fields if field in form.fields])
+                for name, fields in EMPLOYEE_SECTIONS.items()]
+    return render(request, 'threats/form.html', {
+        'form': form, 'sections': [s for s in sections if s[1]], 'back': 'employees', 'back_label': 'Employees',
+        **context})
 
 
 @admin_required
@@ -117,7 +144,8 @@ def employee_add(request):
         user = form.save()
         messages.success(request, f'{user.username} was added. They will choose a new password at first login.')
         return redirect('employees')
-    return render(request, 'threats/form.html', {'form': form, 'title': 'Add employee', 'button': 'Add employee'})
+    return employee_form(request, form, title='Add employee', button='Add employee',
+                         intro='Give them the username and password. They choose their own password at first login.')
 
 
 @admin_required
@@ -131,8 +159,7 @@ def employee_edit(request, pk):
         form.save()
         messages.success(request, f'{user.username} was updated.')
         return redirect('employees')
-    return render(request, 'threats/form.html', {
-        'form': form, 'title': f'Edit {user.username}', 'button': 'Save changes', 'employee': user})
+    return employee_form(request, form, title=f'Edit {user.username}', button='Save changes', employee=user)
 
 
 @admin_required
@@ -140,20 +167,26 @@ def employee_password(request, pk):
     user = get_object_or_404(User, pk=pk)
     if user == request.user:
         return redirect('password_change')
-    form = SetPasswordForm(user, request.POST or None)
+    form = short_password_help(SetPasswordForm(user, request.POST or None))
     if request.method == 'POST' and form.is_valid():
         user.must_change_password = True
         form.save()
         messages.success(request, f'{user.username} has a temporary password and will choose a new one at next login.')
         return redirect('employees')
     return render(request, 'threats/form.html', {
-        'form': form, 'title': f'Reset password for {user.username}', 'button': 'Reset password'})
+        'form': form, 'title': f'Reset password for {user.username}', 'button': 'Reset password',
+        'intro': 'Give them this temporary password. They choose their own at next login.',
+        'back': 'employees', 'back_label': 'Employees'})
 
 
 class ChangePassword(PasswordChangeView):
     template_name = 'threats/form.html'
     success_url = reverse_lazy('home')
-    extra_context = {'title': 'Choose a new password', 'button': 'Change password'}
+    extra_context = {'title': 'Choose a new password', 'button': 'Change password',
+                     'intro': 'Use one you don\'t use anywhere else.'}
+
+    def get_form(self, form_class=None):
+        return short_password_help(super().get_form(form_class))
 
     def form_valid(self, form):
         if form.cleaned_data['old_password'] == form.cleaned_data['new_password1']:
@@ -179,7 +212,11 @@ def rules(request):
     query = request.GET.get('q', '').strip()
     if query:
         items = items.filter(value__icontains=query)
-    return render(request, 'threats/rules.html', {'form': form, 'page': page_of(request, items), 'q': query})
+    chosen = request.GET.get('list', '')
+    if chosen in Rule.Action.values:
+        items = items.filter(action=chosen)
+    return render(request, 'threats/rules.html', {
+        'form': form, 'page': page_of(request, items), 'q': query, 'list': chosen})
 
 
 @admin_required
@@ -210,7 +247,10 @@ def report_add(request):
         report = submit_report(form, request.user)
         messages.success(request, 'Your report was sent. An administrator will review it.')
         return redirect('report', report.pk)
-    return render(request, 'threats/form.html', {'form': form, 'title': 'Report a threat', 'button': 'Send report'})
+    return render(request, 'threats/form.html', {
+        'form': form, 'title': 'Report a threat', 'button': 'Send report', 'back': 'reports',
+        'back_label': 'Threat reports',
+        'intro': 'An administrator reviews it first. Once approved, everyone is warned.'})
 
 
 @login_required

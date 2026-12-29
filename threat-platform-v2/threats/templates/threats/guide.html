@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+{% load ui %}
+{% block title %}Guide{% endblock %}
+{% block content %}
+<header class="head"><div><h1>How to use the platform</h1><p>Start with the first three steps. Everything else is here when you need it.</p></div></header>
+<ol class="steps">
+  <li><h2>Check before you open</h2><p>Got a link, sender's domain or file you don't trust? Paste it on the Check page.</p><a href="{% url 'check' %}">Make a check</a></li>
+  <li><h2>Read the result</h2><p>Red means don't open it. Green means nothing bad is known. Anything else: treat it as unsafe.</p><a href="#results">What results mean</a></li>
+  <li><h2>Warn everyone</h2><p>Found something bad that nobody knows about? Report it. Once approved, everyone's checks use it.</p><a href="{% url 'report_add' %}">Report a threat</a></li>
+</ol>
+<div class="split guide">
+<div>
+<section class="card" id="check"><h2>What you can check</h2>
+  <ul class="rows calls">
+    <li><strong>Domain</strong><span>The name of a site, such as <code>example.com</code>.</span></li>
+    <li><strong>IP address</strong><span>The number of a computer, such as <code>203.0.113.9</code>.</span></li>
+    <li><strong>Web address</strong><span>A full link, such as <code>https://example.com/login</code>. Copy it without opening it: right-click the link and choose to copy it.</span></li>
+    <li><strong>File hash</strong><span>A file's fingerprint. On Windows, run <code>Get-FileHash file.zip</code> in PowerShell to get it.</span></li>
+  </ul></section>
+<section class="card" id="results"><h2>What results mean</h2>
+  <ul class="rows calls">
+    <li><span class="tag malicious">Malicious</span><span>At least one source says it is dangerous. Risk is 70 or more out of 100. Don't open it.</span></li>
+    <li><span class="tag suspicious">Suspicious</span><span>There are warning signs. Risk is 30 to 69. Don't open it, and ask your security team.</span></li>
+    <li><span class="tag unverified">Unverified</span><span>No source knows it. That doesn't make it safe, because new attacks are unknown at first.</span></li>
+    <li><span class="tag safe">Safe</span><span>A source knows it and has nothing against it. Stay careful with passwords and payments.</span></li>
+  </ul></section>
+<section class="card" id="reports"><h2>Reports and alerts</h2>
+  <ol><li>Open <a href="{% url 'report_add' %}">Report a threat</a>, or use the button under any check.</li><li>Say what happened, for example "Email asked me to confirm my salary account".</li><li>An administrator approves or rejects it. You get an alert either way.</li><li>Approved reports are shown to everyone, who can add comments.</li></ol></section>
+<section class="card" id="log"><h2>Shared log</h2><p>The <a href="{% url 'log' %}">shared log</a> shows every check, so look there first if a suspicious email reached several people. Filter it by result, type or date.</p></section>
+{% if user.is_staff %}
+<section class="card" id="setup"><h2>Set up the platform</h2><p class="help">For administrators</p>
+  <ol><li><a href="{% url 'employee_add' %}">Add your employees</a>. Give each one a temporary password. They choose their own at first login.</li><li>Look at <a href="{% url 'feeds' %}">Threat feeds</a> and make sure they have entries. Use "Update now" if one shows a problem.</li><li>Put your company's own sites on the <a href="{% url 'rules' %}">safelist</a>, and anything you want to forbid on the blocklist.</li><li>If you want more sources, add them as described below.</li></ol></section>
+<section class="card" id="daily"><h2>Your daily routine</h2>
+  <ol><li>Open the <a href="{% url 'dashboard' %}">dashboard</a>. Click a column, bar or number to see the checks behind it.</li><li>Review what is <a href="{% url 'reports' %}?status=pending">waiting for review</a>. When you approve a report, you can also add it to the blocklist.</li><li>Look at <a href="{% url 'failed_logins' %}">failed logins</a> for someone guessing passwords.</li></ol></section>
+<section class="card" id="sources"><h2>Outside sources and MISP</h2><p>These are set in the <code>.env</code> file next to <code>run.bat</code>. Restart the app after a change. Whatever people check is sent to the sources you add.</p>
+  <ul class="rows calls"><li><code>URLHAUS_AUTH_KEY</code><span>Free key from <a href="https://auth.abuse.ch/" target="_blank" rel="noopener noreferrer">abuse.ch</a>.</span></li><li><code>VIRUSTOTAL_API_KEY</code><span>Key from <a href="https://www.virustotal.com/" target="_blank" rel="noopener noreferrer">VirusTotal</a>. The free one isn't for business use.</span></li><li><code>MALTIVERSE_API_KEY</code><span>Key from your <a href="https://maltiverse.com/" target="_blank" rel="noopener noreferrer">Maltiverse</a> account.</span></li><li><code>MISP_URL</code> <span>Your own MISP server, with <code>MISP_KEY</code>. You can then share approved reports to it.</span></li></ul></section>
+{% endif %}
+<section class="card" id="account"><h2>Your account</h2><p>You are logged out after 8 hours. <a href="{% url 'password_change' %}">Change your password</a> at any time. If you write scripts, create an <a href="{% url 'api_keys' %}">API key</a>.</p></section>
+</div>
+<aside><nav class="card toc" aria-label="On this page"><h2>On this page</h2><a href="#check">What you can check</a><a href="#results">What results mean</a><a href="#reports">Reports and alerts</a><a href="#log">Shared log</a>{% if user.is_staff %}<a href="#setup">Set up the platform</a><a href="#daily">Your daily routine</a><a href="#sources">Outside sources and MISP</a>{% endif %}<a href="#account">Your account</a></nav></aside>
+</div>
+{% endblock %}

@@ -10,6 +10,8 @@ Employees check whether a domain, IP address, web address or file hash is safe, 
 
 After you replace the files with a newer version, run `run.bat` again. It updates the database and adds new settings to `.env`. Your data is kept.
 
+The Guide page inside the app shows employees and administrators how to use it.
+
 ## Settings
 
 Settings are in `.env`, which `run.bat` creates. Never share or commit this file. Restart the app after a change.

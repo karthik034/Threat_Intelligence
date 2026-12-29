@@ -1,26 +1,25 @@
 {% extends 'base.html' %}
-{% load humanize %}
+{% load humanize ui %}
 {% block title %}Threat feeds{% endblock %}
 {% block content %}
-<h1>Threat feeds</h1>
-<p class="lead">Public lists of known threats, downloaded once a day and compared with everything people check. Nothing people check is sent to them.</p>
+<header class="head"><div><h1>Threat feeds</h1><p>Public lists of known threats, downloaded once a day and compared with everything people check. Nothing people check is sent to them.</p></div></header>
 <div class="feeds">
 {% for feed in feeds %}
 <section class="card">
-  <h2><a href="{% url 'feed' feed.pk %}">{{ feed.name }}</a></h2>
+  <div class="card-head"><h2><a href="{% url 'feed' feed.pk %}">{{ feed.name }}</a></h2><span class="state {% if feed.error and feed.enabled %}rejected{% elif feed.enabled %}approved{% endif %}">{% if not feed.enabled %}Off{% elif feed.started_at %}Updating{% elif feed.error %}Problem{% else %}On{% endif %}</span></div>
   <p class="big">{{ feed.entry_count|intcomma }}<span> entries</span></p>
-  <p>{% if not feed.enabled %}Off{% elif feed.started_at %}Updating now{% elif feed.updated_at %}Updated {{ feed.updated_at|date:"j M Y, H:i" }}{% else %}Not downloaded yet{% endif %}</p>
-  {% if feed.error %}<p class="error">{{ feed.error }}</p>{% endif %}
-  <p class="quiet-text">{{ feed.get_format_display }}{% if feed.terms %}. {{ feed.terms }}{% endif %}</p>
-  <form method="post" action="{% url 'feed_action' feed.pk %}" class="row">{% csrf_token %}
-    {% if feed.enabled %}<button class="second" name="action" value="update">Update now</button><button class="quiet" name="action" value="disable">Turn off</button>
+  <p>{% if feed.updated_at %}Updated {{ feed.updated_at|date:"j M Y, H:i" }}{% else %}Not downloaded yet{% endif %}</p>
+  {% if feed.error and feed.enabled %}<p class="error">{{ feed.error }}</p>{% endif %}
+  <p class="help">{{ feed.get_format_display }}{% if feed.terms %}. {{ feed.terms }}{% endif %}</p>
+  <form method="post" action="{% url 'feed_action' feed.pk %}" class="actions">{% csrf_token %}
+    {% if feed.enabled %}<button class="second" name="action" value="update">{% icon 'refresh' %}Update now</button><button class="quiet" name="action" value="disable">Turn off</button>
     {% else %}<button class="second" name="action" value="enable">Turn on</button>{% endif %}
   </form>
 </section>
 {% endfor %}
 </div>
-<section class="card narrow-card">
-  <h2>Add a feed</h2>
-  <form method="post">{% csrf_token %}{{ form.as_div }}<button>Add feed</button></form>
-</section>
+<details class="card fold"{% if form.errors %} open{% endif %}>
+  <summary>Add another feed</summary>
+  <form method="post" class="form">{% csrf_token %}<div class="fields">{{ form.as_div }}</div><button>Add feed</button></form>
+</details>
 {% endblock %}

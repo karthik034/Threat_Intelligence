@@ -1,16 +1,20 @@
 {% extends 'base.html' %}
-{% load static %}
 {% block title %}Log in{% endblock %}
-{% block content %}
-<div class="welcome">
-  <div class="pitch">
-    <img src="{% static 'threats/icon.svg' %}" alt="" width="56" height="56">
-    <h1>Check it before you open it</h1>
-    <p>Look up any domain, IP address, web address or file hash, and see what your colleagues have reported.</p>
-  </div>
-  <section class="card">
+{% block outside %}
+<div class="gate">
+  <section class="pitch">
+    <p class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 28 6.500V15c0 7.600-5 12.600-12 15C9 27.600 4 22.600 4 15V6.500Z"/><g class="lens"><circle cx="14.500" cy="14" r="5"/><path d="m18.300 17.800 4.200 4.200"/></g></svg><span>Threat Intelligence Sharing</span></p>
+    <div>
+      <h1>Check it before you open it</h1>
+      <p>Look up any domain, IP address, web address or file hash, and see what your colleagues have reported.</p>
+    </div>
+    <svg class="crest" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 28 6.500V15c0 7.600-5 12.600-12 15C9 27.600 4 22.600 4 15V6.500Z"/><circle cx="14.500" cy="14" r="5"/><path d="m18.300 17.800 4.200 4.200"/></svg>
+  </section>
+  <section class="door">
+    {% include 'threats/_messages.html' %}
     <h2>Log in</h2>
-    <form method="post">{% csrf_token %}{{ form.as_div }}<input type="hidden" name="next" value="{{ next }}"><button>Log in</button></form>
+    <form method="post" data-busy="Logging in">{% csrf_token %}{{ form.as_div }}<input type="hidden" name="next" value="{{ next }}"><button>Log in</button></form>
+    <p class="help">No account, or forgot your password? Ask your administrator.</p>
   </section>
 </div>
 {% endblock %}

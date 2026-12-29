@@ -1,33 +1,50 @@
 {% extends 'base.html' %}
+{% load ui %}
 {% block title %}{{ report.title }}{% endblock %}
 {% block content %}
-<section class="medium">
-  <h1>{{ report.title }}</h1>
-  <table class="facts">
-    <tr><th scope="row">{{ report.get_indicator_type_display }}</th><td class="value">{{ report.indicator }}</td></tr>
-    <tr><th scope="row">Severity</th><td>{{ report.get_severity_display }}</td></tr>
-    <tr><th scope="row">Status</th><td>{{ report.get_status_display }}{% if report.reviewed_by %} by {{ report.reviewed_by.username }}, {{ report.reviewed_at|date:"j M Y, H:i" }}{% endif %}</td></tr>
-    {% if report.review_note %}<tr><th scope="row">Review note</th><td>{{ report.review_note|linebreaksbr }}</td></tr>{% endif %}
-    {% if report.tags %}<tr><th scope="row">Tags</th><td>{{ report.tag_list|join:", " }}</td></tr>{% endif %}
-    <tr><th scope="row">Reported by</th><td>{{ report.reported_by.username|default:"a removed account" }}, {{ report.created_at|date:"j M Y, H:i" }}</td></tr>
-    {% if report.shared_to_misp_at %}<tr><th scope="row">MISP</th><td>Shared {{ report.shared_to_misp_at|date:"j M Y, H:i" }}</td></tr>{% endif %}
-  </table>
-  {{ report.description|linebreaks }}
-
-  {% if review %}
-  <h2>{% if report.status == 'pending' %}Review{% else %}Change the decision{% endif %}</h2>
-  <form method="post" action="{% url 'report_review' report.pk %}">{% csrf_token %}{{ review.as_div }}<button>Save decision</button></form>
-  {% if report.status == 'approved' and not report.shared_to_misp_at %}
-  <h2>Share to MISP</h2>
-  {% if misp_ready %}<p>Sends the title, description, severity, tags and indicator. Employee names and comments stay here.</p>
-  <form method="post" action="{% url 'report_share' report.pk %}">{% csrf_token %}<button>Share to MISP</button></form>
-  {% else %}<p>Add your MISP address and key to the .env file to share this.</p>{% endif %}
-  {% endif %}
-  {% endif %}
-
-  <h2>Comments</h2>
-  {% for comment in comments %}<div class="comment"><strong>{{ comment.author.username|default:"Removed account" }}</strong> <span class="helptext">{{ comment.created_at|date:"j M Y, H:i" }}</span>{{ comment.text|linebreaks }}</div>
-  {% empty %}<p>No comments yet.</p>{% endfor %}
-  <form method="post">{% csrf_token %}{{ form.as_div }}<button>Add comment</button></form>
-</section>
+<a class="back" href="{% url 'reports' %}">{% icon 'back' %}Threat reports</a>
+<header class="head"><div><h1>{{ report.title }}</h1><p><span class="state {{ report.status }}">{{ report.get_status_display }}</span> <span class="severity {{ report.severity }}">{{ report.get_severity_display }} severity</span></p></div></header>
+<div class="split">
+  <div>
+    <section class="card">
+      <h2>{{ report.get_indicator_type_display }}</h2>
+      <p class="indicator" id="indicator">{{ report.indicator }}</p>
+      <h2>What happened</h2>
+      <div class="story">{{ report.description|linebreaks }}</div>
+      {% if report.tags %}<p class="chips">{% for tag in report.tag_list %}<span>{{ tag }}</span>{% endfor %}</p>{% endif %}
+    </section>
+    <section class="card" id="comments">
+      <h2>Comments</h2>
+      {% for comment in comments %}<article class="comment"><span class="avatar" aria-hidden="true">{{ comment.author|initials }}</span><div><p><strong>{{ comment.author.username|default:"Removed account" }}</strong> <small>{{ comment.created_at|date:"j M Y, H:i" }}</small></p>{{ comment.text|linebreaks }}</div></article>
+      {% empty %}<p class="help">No comments yet. Add what you know, for example who else received it.</p>{% endfor %}
+      <form method="post">{% csrf_token %}{{ form.as_div }}<button class="second">{% icon 'comment' %}Add comment</button></form>
+    </section>
+  </div>
+  <aside>
+    {% if review %}
+    <section class="card{% if report.status == 'pending' %} attention{% endif %}">
+      <h2>{% if report.status == 'pending' %}Review this report{% else %}Change the decision{% endif %}</h2>
+      <form method="post" action="{% url 'report_review' report.pk %}">{% csrf_token %}{{ review.as_div }}<button>Save decision</button></form>
+    </section>
+    {% endif %}
+    <section class="card">
+      <h2>Details</h2>
+      <dl>
+        <dt>Reported by</dt><dd>{{ report.reported_by.username|default:"Removed account" }}</dd>
+        <dt>Date</dt><dd>{{ report.created_at|date:"j M Y, H:i" }}</dd>
+        {% if report.reviewed_by %}<dt>Reviewed by</dt><dd>{{ report.reviewed_by.username }}, {{ report.reviewed_at|date:"j M Y, H:i" }}</dd>{% endif %}
+        {% if report.review_note %}<dt>Review note</dt><dd>{{ report.review_note|linebreaksbr }}</dd>{% endif %}
+        {% if report.shared_to_misp_at %}<dt>Shared to MISP</dt><dd>{{ report.shared_to_misp_at|date:"j M Y, H:i" }}</dd>{% endif %}
+      </dl>
+    </section>
+    {% if review and report.status == 'approved' and not report.shared_to_misp_at %}
+    <section class="card">
+      <h2>Share to MISP</h2>
+      {% if misp_ready %}<p class="help">Sends the title, description, severity, tags and indicator. Employee names and comments stay here.</p>
+      <form method="post" action="{% url 'report_share' report.pk %}" data-busy="Sharing" data-confirm="Share this report to MISP?" data-confirm-button="Share">{% csrf_token %}<button class="second">{% icon 'share' %}Share to MISP</button></form>
+      {% else %}<p class="help">Your MISP server isn't set up. <a href="{% url 'guide' %}#sources">See how</a>.</p>{% endif %}
+    </section>
+    {% endif %}
+  </aside>
+</div>
 {% endblock %}

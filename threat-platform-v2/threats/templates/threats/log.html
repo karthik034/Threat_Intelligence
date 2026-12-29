@@ -1,15 +1,21 @@
 {% extends 'base.html' %}
+{% load humanize ui %}
 {% block title %}Shared log{% endblock %}
 {% block content %}
-<h1>Shared log</h1>
-<form class="filters" method="get">{{ form.as_div }}<div><button class="second">Filter</button> <a href="{% url 'log' %}">Clear</a></div></form>
-{% if user.is_staff %}<p><a href="{% url 'log_export' %}?{{ page.query }}">Download as CSV</a></p>{% endif %}
-<div class="scroll"><table>
-  <thead><tr><th>Date</th><th>Employee</th><th>Type</th><th>Checked</th><th>Result</th><th>Score</th><th>Source</th><th>Detail</th></tr></thead>
+<header class="head">
+  <div><h1>Shared log</h1><p>Every check anyone here has made.</p></div>
+  {% if user.is_staff %}<div class="actions"><a class="button second" href="{% url 'log_export' %}?{{ page.query }}">{% icon 'download' %}Download as CSV</a></div>{% endif %}
+</header>
+<form class="filters" method="get">{{ form.as_div }}<div class="go"><button>Apply</button><a class="button quiet" href="{% url 'log' %}">Clear</a></div></form>
+{% if page.paginator.count %}
+<p class="total">{{ page.paginator.count|intcomma }} check{{ page.paginator.count|pluralize }}</p>
+<div class="sheet"><table class="stack">
+  <thead><tr><th>Checked</th><th>Result</th><th>Risk</th><th>Source</th><th>Employee</th><th>Date</th></tr></thead>
   <tbody>
-  {% for event in page %}<tr><td>{{ event.created_at|date:"j M Y, H:i" }}</td><td>{{ event.username }}</td><td>{{ event.get_indicator_type_display }}</td><td class="value">{{ event.indicator }}</td><td><span class="tag {{ event.verdict }}">{{ event.get_verdict_display }}</span></td><td>{{ event.score|default_if_none:"" }}</td><td>{{ event.source }}</td><td>{{ event.detail }}</td></tr>
-  {% empty %}<tr><td colspan="8">Nothing found.</td></tr>{% endfor %}
+  {% for event in page %}<tr><td class="value"><strong>{{ event.indicator }}</strong><small>{{ event.get_indicator_type_display }}</small></td><td data-label="Result"><span class="tag {{ event.verdict }}">{{ event.get_verdict_display }}</span></td><td data-label="Risk">{{ event.score|default_if_none:"Unknown" }}</td><td data-label="Source">{{ event.source }}<small>{{ event.detail }}</small></td><td data-label="Employee">{{ event.username }}</td><td data-label="Date" class="date">{{ event.created_at|date:"j M Y, H:i" }}</td></tr>{% endfor %}
   </tbody>
 </table></div>
 {% include 'threats/_pages.html' %}
+{% elif page.query %}{% include 'threats/_empty.html' with symbol='search' title='No checks match' text='Try fewer filters.' %}
+{% else %}{% url 'check' as link %}{% include 'threats/_empty.html' with symbol='log' title='No checks yet' text='Checks appear here as soon as someone makes one.' action='Make a check' %}{% endif %}
 {% endblock %}

@@ -34,6 +34,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'django.contrib.humanize',
     'threats',
+    'django.forms',  # After threats, so its form templates are used.
 ]
 
 MIDDLEWARE = [
@@ -108,6 +109,7 @@ if env_bool('BEHIND_PROXY'):
 # Only set this when a proxy always overwrites the header. Otherwise visitors could fake their address.
 CLIENT_IP_HEADER = env('CLIENT_IP_HEADER')
 
+FORM_RENDERER = 'django.forms.renderers.TemplatesSetting'
 LANGUAGE_CODE = 'en-us'
 TIME_ZONE = os.environ.get('TIME_ZONE', 'Asia/Kolkata')
 USE_TZ = True

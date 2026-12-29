@@ -80,6 +80,7 @@ class ReportForm(forms.ModelForm):
         model = Report
         fields = ['title', 'indicator', 'severity', 'description', 'tags']
         labels = {'description': 'What happened?'}
+        widgets = {'description': forms.Textarea(attrs={'rows': 6})}
         help_texts = {'tags': 'Separate tags with commas, for example: phishing, email'}
 
     field_order = ['indicator', 'title', 'severity', 'description', 'tags']
@@ -123,7 +124,7 @@ class CommentForm(forms.ModelForm):
 
 
 class ReviewForm(forms.Form):
-    decision = forms.ChoiceField(choices=[('approved', 'Approve and share with employees'), ('rejected', 'Reject')])
+    decision = forms.ChoiceField(choices=[('approved', 'Approve and share'), ('rejected', 'Reject')])
     note = forms.CharField(required=False, max_length=500, label='Note for the reporter')
     add_to_blocklist = forms.BooleanField(required=False, label='Also add to the blocklist')
 
@@ -139,7 +140,24 @@ STAFF_LABELS = {'is_staff': 'Administrator'}
 STAFF_HELP = {'is_staff': 'Can manage employees and see failed logins.'}
 
 
+def short_password_help(form):
+    """Replace Django's long list of rules. The rules themselves still apply."""
+    for name, text in (('password1', PASSWORD_HELP), ('new_password1', PASSWORD_HELP),
+                       ('password2', ''), ('new_password2', '')):
+        if name in form.fields:
+            form.fields[name].help_text = text
+    return form
+
+
+PASSWORD_HELP = 'At least 8 characters. Common passwords are refused.'
+
+
 class EmployeeCreateForm(BaseUserCreationForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['username'].help_text = 'Letters, numbers and @ . + - _ only.'
+        short_password_help(self)
+
     class Meta:
         model = User
         fields = ['username', *DETAILS, 'is_staff']

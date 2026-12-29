@@ -49,7 +49,7 @@
     const logLink = (values) => box.dataset.log + '?' + new URLSearchParams(values);
 
     function drawTimeline() {
-      const width = plot.clientWidth, height = 240, left = 36, bottom = 26, top = 10;
+      const width = plot.clientWidth, height = 250, left = 36, bottom = 26, top = 10;
       if (!width) return;
       const columns = data.columns, inner = height - top - bottom;
       const totals = columns.map((c) => VERDICTS.reduce((sum, [key]) => sum + c[key], 0));
@@ -98,11 +98,15 @@
     function drawBars(id, rows, filter, empty) {
       const max = Math.max(1, ...rows.map((r) => r.count));
       const nodes = rows.map((row) => {
-        const fill = el('span', { className: 'bar' });
+        const fill = el('span', { className: 'bar-fill' });
         fill.style.width = 100 * row.count / max + '%';
         return el('a', { href: logLink(filter(row)) }, el('span', { textContent: row.label }), el('span', { className: 'track' }, fill), el('strong', { textContent: row.count }));
       });
       document.getElementById(id).replaceChildren(...(nodes.length ? nodes : [el('p', { textContent: empty })]));
+    }
+
+    function list(id, rows, empty) {
+      document.getElementById(id).replaceChildren(...(rows.length ? rows.map((parts) => el('li', {}, ...parts)) : [el('li', { className: 'help', textContent: empty })]));
     }
 
     function draw() {
@@ -118,8 +122,16 @@
       document.getElementById('timeline-table').replaceChildren(table);
       drawBars('types', data.types, (r) => ({ kind: r.key, ...period }), '');
       drawBars('sources', data.sources, (r) => ({ source: r.key, verdict: 'malicious', ...period }), 'Nothing malicious in this period.');
-      const rows = data.latest.map((r) => el('tr', {}, el('td', { textContent: r.date }), el('td', { textContent: r.employee }), el('td', { className: 'value', textContent: r.indicator }), el('td', { textContent: r.source })));
-      document.getElementById('latest').replaceChildren(...(rows.length ? rows : [el('tr', {}, el('td', { colSpan: 4, textContent: 'None in this period.' }))]));
+      list('latest', data.latest.map((r) => [
+        el('div', {}, el('strong', { textContent: r.indicator }), el('span', { textContent: `${r.source}, checked by ${r.employee}` })),
+        el('small', { className: 'date', textContent: r.date })]), 'Nothing malicious in this period.');
+      list('pending', data.pending.map((r) => [
+        el('a', { href: `${box.dataset.report}${r.id}/`, textContent: r.title }),
+        el('span', { className: 'severity ' + r.severity, textContent: r.label })]), 'You are up to date.');
+      for (const node of box.querySelectorAll('[data-change]')) {
+        const key = node.dataset.change, before = data.previous[key], change = (data.verdicts[key] ?? data[key]) - before;
+        node.textContent = !change ? `Same as the ${data.days} days before` : `${Math.abs(change)} ${change > 0 ? 'more' : 'fewer'} than the ${data.days} days before`;
+      }
       for (const button of document.querySelectorAll('[data-days]')) button.setAttribute('aria-pressed', Number(button.dataset.days) === data.days);
     }
 

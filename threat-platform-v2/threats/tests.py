@@ -13,7 +13,7 @@ from django.core.cache import cache
 from django.core.management import call_command
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
-from django.test import SimpleTestCase, TestCase, TransactionTestCase, override_settings
+from django.test import Client, SimpleTestCase, TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -53,7 +53,7 @@ class AccessTests(Base):
     admin_pages = ['dashboard', 'failed_logins', 'employees', 'employee_add', 'rules', 'feeds', 'dashboard_data']
 
     def test_every_page_needs_login(self):
-        for name in ['home', 'check', 'log', 'reports', 'report_add', 'alerts', 'api_keys', 'password_change', *self.admin_pages]:
+        for name in ['home', 'check', 'log', 'reports', 'report_add', 'alerts', 'api_keys', 'guide', 'password_change', *self.admin_pages]:
             for method in (self.client.get, self.client.post):
                 response = method(reverse(name))
                 self.assertEqual(response.status_code, 302, name)
@@ -552,6 +552,40 @@ class ApiTests(Base):
         self.assertEqual(ApiKey.objects.count(), 1)
 
 
+class PageTests(Base):
+    def test_guide_fits_the_role(self):
+        self.client.force_login(self.ravi)
+        self.assertNotContains(self.client.get(reverse('guide')), 'Set up the platform')
+        self.client.force_login(self.admin)
+        self.assertContains(self.client.get(reverse('guide')), 'Set up the platform')
+
+    def test_error_pages(self):
+        self.assertContains(self.client.get('/nothing-here/'), 'Page not found', status_code=404)
+        self.client.force_login(self.ravi)
+        self.assertContains(self.client.get('/nothing-here/'), 'Page not found', status_code=404)
+        self.assertContains(self.client.get(reverse('dashboard')), 'Only administrators', status_code=403)
+        strict = Client(enforce_csrf_checks=True)
+        self.assertContains(strict.post(reverse('login'), {}), 'This page expired', status_code=403)
+        broken = Client(raise_request_exception=False)
+        with patch('threats.forms.client_ip', side_effect=RuntimeError):
+            reply = broken.post(reverse('login'), {'username': 'x', 'password': 'x'})
+        self.assertContains(reply, 'Something went wrong', status_code=500)
+
+    def test_list_tabs_and_employee_search(self):
+        self.client.force_login(self.admin)
+        self.assertNotContains(self.client.get(reverse('rules'), {'list': 'allow'}), 'bad.example')
+        self.assertContains(self.client.get(reverse('rules'), {'list': 'block'}), 'bad.example')
+        found = self.client.get(reverse('employees'), {'q': 'RAV'}).context['page']
+        self.assertEqual([p.username for p in found], ['ravi'])
+
+    def test_recent_checks_are_your_own(self):
+        self.client.force_login(self.admin)
+        self.client.post(reverse('check'), {'indicator': 'mine.org'})
+        self.assertContains(self.client.get(reverse('check')), 'mine.org')
+        self.client.force_login(self.ravi)
+        self.assertNotContains(self.client.get(reverse('check')), 'mine.org')
+
+
 class DashboardTests(Base):
     def test_figures_match_the_log(self):
         now = timezone.now()
@@ -562,6 +596,7 @@ class DashboardTests(Base):
             data = stats.summary(days)
             self.assertEqual(data['total'], total, days)
             self.assertEqual(sum(c[v] for c in data['columns'] for v in stats.VERDICTS), total, days)
+        self.assertEqual(stats.summary('7')['previous'], {'total': 1, 'malicious': 0, 'failed_logins': 0})
         self.assertEqual(stats.summary('7')['sources'], [{'key': 'S', 'label': 'S', 'count': 2}])
         self.client.force_login(self.admin)
         self.assertEqual(self.client.get(reverse('dashboard_data'), {'days': 7}).json()['total'], 3)

@@ -1,19 +1,23 @@
 {% extends 'base.html' %}
+{% load ui %}
 {% block title %}Threat reports{% endblock %}
 {% block content %}
-<h1>Threat reports</h1>
-<p class="row"><a class="button" href="{% url 'report_add' %}">Report a threat</a>{% if user.is_staff %} <a class="button second" href="{% url 'reports_export' %}">Download approved reports as STIX</a>{% endif %}</p>
-<form class="filters" method="get">
-  <div><label for="q">Search</label><input id="q" name="q" value="{{ q }}"></div>
-  <div><label for="status">Status</label><select id="status" name="status"><option value="">All</option>{% for value, label in statuses %}<option value="{{ value }}"{% if value == status %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
-  <div><button class="second">Filter</button></div>
-</form>
-<div class="scroll"><table>
-  <thead><tr><th>Date</th><th>Report</th><th>About</th><th>Severity</th><th>Tags</th><th>Status</th><th>Reported by</th></tr></thead>
+<header class="head">
+  <div><h1>Threat reports</h1><p>Threats your colleagues found. Approved reports are shared with everyone and used in checks.</p></div>
+  <div class="actions">{% if user.is_staff %}<a class="button second" href="{% url 'reports_export' %}">{% icon 'download' %}Download as STIX</a>{% endif %}<a class="button" href="{% url 'report_add' %}">{% icon 'plus' %}Report a threat</a></div>
+</header>
+<div class="bar">
+  <nav class="tabs" aria-label="Status"><a href="?q={{ q|urlencode }}"{% if not status %} aria-current="true"{% endif %}>All</a>{% for value, label in statuses %}<a href="?status={{ value }}&amp;q={{ q|urlencode }}"{% if value == status %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}</nav>
+  <form class="find" method="get" role="search">{% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}<label class="hidden" for="q">Search reports</label><input id="q" name="q" type="search" value="{{ q }}" placeholder="Search reports"><button class="second">Search</button></form>
+</div>
+{% if page.paginator.count %}
+<div class="sheet"><table class="stack">
+  <thead><tr><th>Report</th><th>Severity</th><th>Status</th><th>Reported by</th><th>Date</th></tr></thead>
   <tbody>
-  {% for report in page %}<tr><td>{{ report.created_at|date:"j M Y" }}</td><td><a href="{% url 'report' report.pk %}">{{ report.title }}</a></td><td class="value">{{ report.indicator|truncatechars:80 }}</td><td>{{ report.get_severity_display }}</td><td>{{ report.tag_list|join:", " }}</td><td>{{ report.get_status_display }}</td><td>{{ report.reported_by.username|default:"" }}</td></tr>
-  {% empty %}<tr><td colspan="7">No reports found.</td></tr>{% endfor %}
+  {% for report in page %}<tr><td class="value"><a href="{% url 'report' report.pk %}">{{ report.title }}</a><small>{{ report.indicator|truncatechars:80 }}</small></td><td data-label="Severity"><span class="severity {{ report.severity }}">{{ report.get_severity_display }}</span></td><td data-label="Status"><span class="state {{ report.status }}">{{ report.get_status_display }}</span></td><td data-label="Reported by">{{ report.reported_by.username|default:"Removed account" }}</td><td data-label="Date" class="date">{{ report.created_at|date:"j M Y" }}</td></tr>{% endfor %}
   </tbody>
 </table></div>
 {% include 'threats/_pages.html' %}
+{% elif q or status %}{% include 'threats/_empty.html' with symbol='search' title='No reports match' text='Try another status or search.' %}
+{% else %}{% url 'report_add' as link %}{% include 'threats/_empty.html' with symbol='flag' title='No reports yet' text='If you see a suspicious site, email or file, report it to warn everyone.' action='Report a threat' %}{% endif %}
 {% endblock %}

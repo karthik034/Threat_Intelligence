@@ -1,5 +1,6 @@
 function startApp() {
   const root = document.documentElement;
+
   const menu = document.querySelector('.menu');
   menu?.addEventListener('click', () => {
     const open = menu.getAttribute('aria-expanded') !== 'true';
@@ -7,28 +8,106 @@ function startApp() {
     document.querySelector('.side').classList.toggle('open', open);
   });
 
-  const themeButton = document.querySelector('[data-theme-switch]');
-  const isDark = () => (root.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark';
-  const label = () => { themeButton.textContent = isDark() ? 'Change to light' : 'Change to dark'; };
-  if (themeButton) {
+  const theme = document.querySelector('[data-theme-switch]');
+  if (theme) {
+    const dark = () => (root.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark';
+    const label = () => { theme.querySelector('span').textContent = dark() ? 'Light mode' : 'Dark mode'; };
     label();
-    themeButton.addEventListener('click', () => {
-      root.dataset.theme = isDark() ? 'light' : 'dark';
+    theme.addEventListener('click', () => {
+      root.dataset.theme = dark() ? 'light' : 'dark';
       try { localStorage.setItem('theme', root.dataset.theme); } catch { /* Not saved. */ }
       label();
     });
   }
 
-  for (const button of document.querySelectorAll('[data-copy]')) {
-    button.addEventListener('click', async () => {
-      try {
-        await navigator.clipboard.writeText(document.getElementById(button.dataset.copy).textContent);
-        button.textContent = 'Copied';
-      } catch {
-        button.textContent = 'Copying is blocked. Select the key and copy it.';
-      }
-    });
+  document.addEventListener('click', async (event) => {
+    const button = event.target.closest('[data-copy]');
+    if (!button) return;
+    const label = button.querySelector('span');
+    try {
+      await navigator.clipboard.writeText(document.getElementById(button.dataset.copy).textContent);
+      label.textContent = 'Copied';
+    } catch {
+      label.textContent = 'Select and copy it yourself';
+    }
+    setTimeout(() => { label.textContent = 'Copy'; }, 2500);
+  });
+
+  // Ask before steps that remove or share something, then show that a slow form is working.
+  document.addEventListener('submit', async (event) => {
+    const form = event.target;
+    if (form.dataset.confirm && !form.confirmed) {
+      event.preventDefault();
+      if (!await askFirst(form.dataset.confirm, form.dataset.confirmButton)) return;
+      form.confirmed = true;
+      form.requestSubmit(event.submitter);
+      return;
+    }
+    if (form.dataset.busy && event.submitter) {
+      const button = event.submitter;
+      // Wait a moment, so the browser reads the form before the button is turned off.
+      setTimeout(() => { button.dataset.label = button.innerHTML; button.textContent = form.dataset.busy + '…'; button.disabled = true; });
+    }
+  });
+  // Going back shows the old page again, with its button still turned off.
+  addEventListener('pageshow', () => {
+    for (const button of document.querySelectorAll('button[data-label]')) {
+      button.innerHTML = button.dataset.label;
+      button.disabled = false;
+    }
+  });
+  improveFields(document);
+}
+
+function askFirst(question, action) {
+  return new Promise((resolve) => {
+    const dialog = document.createElement('dialog');
+    const text = document.createElement('p');
+    text.id = 'question';
+    text.textContent = question;
+    const row = document.createElement('div');
+    row.className = 'actions';
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'second';
+    cancel.textContent = 'Cancel';
+    const confirm = document.createElement('button');
+    confirm.type = 'button';
+    confirm.className = action === 'Share' ? '' : 'danger';
+    confirm.textContent = action;
+    row.append(cancel, confirm);
+    dialog.append(text, row);
+    dialog.setAttribute('aria-labelledby', 'question');
+    document.body.append(dialog);
+    let answer = false;
+    cancel.onclick = () => dialog.close();
+    confirm.onclick = () => { answer = true; dialog.close(); };
+    dialog.onclose = () => { dialog.remove(); resolve(answer); };
+    dialog.showModal();
+  });
+}
+
+function improveFields(area) {
+  for (const input of area.querySelectorAll('input[type=password]')) {
+    const box = document.createElement('div');
+    const button = document.createElement('button');
+    box.className = 'reveal';
+    button.type = 'button';
+    button.className = 'quiet';
+    button.textContent = 'Show';
+    button.setAttribute('aria-label', 'Show password');
+    button.onclick = () => {
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      button.textContent = show ? 'Hide' : 'Show';
+      button.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+    };
+    const focused = document.activeElement === input;
+    input.replaceWith(box);
+    box.append(input, button);
+    if (focused) input.focus();
   }
 }
+
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startApp);
 else startApp();
