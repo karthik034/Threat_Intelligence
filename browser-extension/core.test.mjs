@@ -57,7 +57,8 @@ test('searches', () => {
   const google = text => searched(`https://www.google.co.in/search?q=${encodeURIComponent(text)}&start=10`);
   for (const text of ['evil.example.com', '8.8.8.8', '44d88612fea8a8f36de82e1278abb02f', '2606:4700::1111']) assert.equal(google(text), text);
   assert.equal(google('https://evil.com/login?token=1'), 'https://evil.com/login');
-  for (const text of ['weather today', 'is evil.com safe', 'joe@evil.com', 'hello', '192.168.1.1', 'server.local', '']) assert.equal(google(text), null, text);
+  assert.equal(google('is evil.com safe'), 'evil.com');
+  for (const text of ['weather today', 'node.js tutorial', 'mail joe@evil.com', 'joe@evil.com', 'hello', '192.168.1.1', 'server.local', '']) assert.equal(google(text), null, text);
   assert.equal(searched('https://www.bing.com/search?q=evil.com'), 'evil.com');
   assert.equal(searched('https://search.yahoo.com/search?p=evil.com'), 'evil.com');
   assert.equal(searched('https://evil.com/search?q=other.com'), null);

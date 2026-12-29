@@ -1,8 +1,9 @@
-// Automatic checks: what someone types in the address bar or searches for. Links that open normally are left alone.
+// Automatic checks: what someone types in the address bar or searches for. Sites opened from search results are checked too. Other links are left alone.
 import {api, extract, getKey, request, SERVER, siteOf} from './core.js';
 
 const REMEMBER = 60 * 60 * 1000; // The same thing is looked up again after an hour at the earliest.
 const FOLLOW = 4000; // A site that moves people on to another page this soon after opening keeps its popup.
+export const RESULTS = true; // Whether sites opened from search results are checked, until someone chooses.
 const ENGINES = [
   [/^(www\.)?google\.[a-z.]+$/, /^\/search$/, 'q'], [/^(www\.|cn\.)?bing\.com$/, /^\/search$/, 'q'],
   [/^(www\.|html\.)?duckduckgo\.com$/, /^\/(html\/?)?$/, 'q'], [/^search\.brave\.com$/, /^\/search$/, 'q'],
@@ -14,13 +15,18 @@ const INTERNAL = /^[^.:]*$|\.(local|localhost|internal|intranet|lan|home|corp|ho
 
 const engineOf = url => ENGINES.find(([host]) => host.test(url.hostname));
 
-/** What was searched for, when it is one thing that can be checked and nothing else. Other searches stay private. */
+// In a longer search these are more likely the names of files and tools, such as "node.js tutorial".
+const FILES = /\.(js|ts|py|sh|md|css|html?|php|json|xml|txt|pdf|docx?|xlsx?|pptx?|csv|exe|zip|rar|png|jpe?g|gif|mp[34])$/i;
+
+/** The first thing in a search that can be checked. The other words stay private. */
 export function searched(address) {
   const url = new URL(address);
   const engine = engineOf(url);
   if (!engine?.[1].test(url.pathname)) return null;
   const text = (url.searchParams.get(engine[2]) ?? '').trim();
-  return text && !/\s/.test(text) && !text.includes('@') ? tidy(extract(text)) : null;
+  const words = text.split(/\s+/).filter(word => !word.includes('@'));
+  const found = extract((words.length > 1 ? words.filter(word => !FILES.test(word)) : words).join(' '));
+  return tidy(found);
 }
 
 /** The address someone opened, or null for search engines, the platform and internal addresses. */
@@ -53,9 +59,12 @@ function attach(address) {
     'z-index': '2147483647', 'color-scheme': 'normal'};
   for (const [name, value] of Object.entries(style)) frame.style.setProperty(name, value, 'important');
   document.documentElement.append(frame);
+  // Some pages rebuild themselves while they load and drop the popup.
+  let closed = false;
+  for (const wait of [500, 1500, 4000]) setTimeout(() => closed || frame.isConnected || document.getElementById(frame.id) || document.documentElement.append(frame), wait);
   addEventListener('message', event => {
     if (event.source !== frame.contentWindow) return;
-    if (event.data?.close) frame.remove();
+    if (event.data?.close) { closed = true; frame.remove(); }
     else if (event.data?.height > 0) frame.style.setProperty('height', `${Math.min(event.data.height, 420)}px`, 'important');
   });
   return true;
@@ -79,6 +88,17 @@ async function connected(port) {
   port.postMessage((await api.storage.session.get(port.name))[port.name] ?? null);
 }
 
+/** For error and warning pages, where browsers don't allow the popup: a small window at the same place. */
+async function openWindow(tabId, id) {
+  const tab = await api.tabs.get(tabId);
+  const around = await api.windows.get(tab.windowId);
+  const right = around.left + around.width - 16;
+  const bottom = around.top + around.height - 16;
+  // It takes the focus, because a window opened without it can end up behind the browser.
+  await api.windows.create({type: 'popup', width: 360, height: 270, left: Math.max(0, right - 360), top: Math.max(0, bottom - 270),
+    url: api.runtime.getURL(`card.html?id=${id}&right=${right}&bottom=${bottom}`)});
+}
+
 const running = new Map(); // Value to answer, so that two tabs don't ask at the same time.
 async function answer(value) {
   const name = `seen:${value}`;
@@ -95,7 +115,6 @@ async function answer(value) {
   return running.get(value);
 }
 
-const WORDS = {malicious: 'Malicious', suspicious: 'Suspicious', caution: 'Caution', low: 'Low risk', safe: 'Safe'};
 const tabs = new Map(); // Tab to its latest check.
 const starts = new Map(); // Tab to the address before any redirect.
 
@@ -106,7 +125,7 @@ async function check(tabId, value) {
   const task = {id, value, time: Date.now()};
   tabs.set(tabId, task);
   await api.storage.session.set({[id]: {value}});
-  const visible = await show(tabId, id);
+  if (!await show(tabId, id)) await openWindow(tabId, id).catch(() => {});
   let state;
   try {
     state = {value, result: await answer(value)};
@@ -115,21 +134,38 @@ async function check(tabId, value) {
   }
   await api.storage.session.set({[id]: state});
   popups.get(id)?.postMessage(state);
-  if (visible || !state.result) return;
-  // The page can't hold the popup, so the system shows it, on Windows also at the bottom right.
-  const {result} = state;
-  await api.notifications.create(`log:${result.indicator}`, {type: 'basic', iconUrl: api.runtime.getURL('icons/128.png'),
-    title: `${WORDS[result.verdict] ?? 'Caution'}, risk ${result.score} of 100`, message: `${result.indicator}\n${result.reason}`});
 }
 
-function arrived({tabId, frameId, url, transitionType, transitionQualifiers = []}) {
+// Kept in the browser's session storage, because the background part sleeps while someone reads the results.
+const resultsKey = tabId => `results:${tabId}`;
+const setResults = (tabId, on) => on ? api.storage.session.set({[resultsKey(tabId)]: true}) : api.storage.session.remove(resultsKey(tabId));
+const onResults = async tabId => Boolean((await api.storage.session.get(resultsKey(tabId)))[resultsKey(tabId)]);
+
+/** True when this is the first site opened from a page of search results. */
+async function fromResults(tabId, url, typed) {
+  const address = new URL(url);
+  const engine = engineOf(address);
+  if (engine) {
+    if (engine[1].test(address.pathname)) await setResults(tabId, true);
+    return false;
+  }
+  const from = await onResults(tabId);
+  if (from) await setResults(tabId, false);
+  return from && !typed && (await api.storage.local.get({results: RESULTS})).results;
+}
+
+async function arrived({tabId, frameId, url, transitionType, transitionQualifiers = []}) {
   if (frameId !== 0) return;
   const start = starts.get(tabId) ?? url;
   starts.delete(tabId);
-  if (!/^https?:/.test(url) || transitionType === 'reload' || transitionQualifiers.includes('forward_back')) return;
+  if (!/^https?:/.test(url)) return;
+  const back = transitionType === 'reload' || transitionQualifiers.includes('forward_back');
   const typed = ['typed', 'generated', 'keyword'].includes(transitionType) || transitionQualifiers.includes('from_address_bar');
   const last = tabs.get(tabId);
-  const value = searched(url) ?? (typed ? opened(start) : null);
+  const clicked = await fromResults(tabId, url, typed);
+  if (back) return;
+  const value = searched(url) ?? (typed ? opened(start) : clicked ? opened(url) : null);
+  if (value && value === last?.value && Date.now() - last.time < 1500) return; // Firefox reports a failed address twice.
   if (value && (typed || value !== last?.value)) check(tabId, value);
   else if (typed) tabs.delete(tabId);
   // The page moved on by itself. Later than this it was a click, and an old popup would be misleading.
@@ -139,11 +175,14 @@ function arrived({tabId, frameId, url, transitionType, transitionQualifiers = []
 function failed({tabId, frameId, url, error}) {
   if (frameId !== 0 || !/^https?:/.test(url)) return;
   // The user stopped it, it became a download, or the browser goes on with https. The number is Firefox's code.
-  if (/ABORTED|BLOCKED_BY_CLIENT|2152398850/.test(error ?? '')) return;
+  // Sites that the browser blocks as dangerous do count.
+  if (/ABORTED|2152398850/.test(error ?? '')) return;
   const start = starts.get(tabId) ?? url;
   starts.delete(tabId);
   const value = opened(start);
-  if (value && value !== tabs.get(tabId)?.value) check(tabId, value);
+  const last = tabs.get(tabId);
+  // One attempt can fail more than once, first with https and then with http.
+  if (value && (value !== last?.value || Date.now() - last.time > 3000)) check(tabId, value);
 }
 
 export function watch() {
@@ -160,9 +199,8 @@ export function watch() {
     if (value && value !== tabs.get(details.tabId)?.value) check(details.tabId, value);
   });
   api.webNavigation.onErrorOccurred.addListener(failed);
-  api.tabs.onRemoved.addListener(tabId => { tabs.delete(tabId); starts.delete(tabId); });
-  api.notifications.onClicked.addListener(name => {
-    api.tabs.create({url: `${SERVER}/log/?q=${encodeURIComponent(name.slice(4))}`});
-    api.notifications.clear(name);
+  api.webNavigation.onCreatedNavigationTarget.addListener(async ({sourceTabId, tabId}) => {
+    if (await onResults(sourceTabId)) await setResults(tabId, true);
   });
+  api.tabs.onRemoved.addListener(tabId => { tabs.delete(tabId); starts.delete(tabId); setResults(tabId, false); });
 }

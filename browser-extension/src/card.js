@@ -2,12 +2,21 @@
 import {api, el, SERVER} from './core.js';
 import {icon, known, VERDICTS} from './verdicts.js';
 
-const id = new URLSearchParams(location.search).get('id');
+const query = new URLSearchParams(location.search);
+const id = query.get('id');
 const card = document.getElementById('card');
 const STAY = {safe: 8000, low: 8000, caution: 15000}; // Warnings stay until they are closed.
 const LONGEST = 60000;
 
-const tell = message => parent.postMessage(message, '*');
+// On error pages the popup is a window of its own.
+const alone = parent === window;
+async function tell({close, height}) {
+  if (!alone) return parent.postMessage({close, height}, '*');
+  if (close) return window.close();
+  const {id: own} = await api.windows.getCurrent();
+  const tall = height + outerHeight - innerHeight;
+  await api.windows.update(own, {width: 360, height: tall, left: Math.max(0, query.get('right') - 360), top: Math.max(0, query.get('bottom') - tall)});
+}
 const close = () => tell({close: true});
 
 function draw(state) {

@@ -1,5 +1,6 @@
 // The toolbar popup. The right-click menu opens the same page in a small window, with ?id= for what to check.
 import {api, el, extract, getKey, request, SERVER, siteOf} from './core.js';
+import {RESULTS} from './watch.js';
 import {icon, known, VERDICTS} from './verdicts.js';
 
 const find = id => document.getElementById(id);
@@ -96,6 +97,7 @@ if (!await getKey()) {
   }
 }
 
-const automatic = find('automatic');
-automatic.checked = (await api.storage.local.get({automatic: true})).automatic;
-automatic.addEventListener('change', () => api.storage.local.set({automatic: automatic.checked}));
+for (const [name, start] of [['automatic', true], ['results', RESULTS]]) {
+  find(name).checked = (await api.storage.local.get({[name]: start}))[name];
+  find(name).addEventListener('change', event => api.storage.local.set({[name]: event.target.checked}));
+}

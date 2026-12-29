@@ -18,10 +18,11 @@ To use a copy of the platform on this computer, build with `python build.py --se
 ## What is sent to the platform
 
 - Addresses typed in the address bar, and addresses that fail to open. Chrome doesn't say whether a failed address was typed or clicked.
-- Searches on Google, Bing, DuckDuckGo, Brave, Yahoo, Ecosia, Startpage and Yandex, but only when the whole search is one address, domain, IP address or file hash.
+- Searches on Google, Bing, DuckDuckGo, Brave, Yahoo, Ecosia, Startpage and Yandex, but only the address, domain, IP address or file hash in them. The other words are not sent.
+- Sites opened from the results of those searches. This can be switched off separately in the toolbar popup.
 - What someone checks by hand.
 
-Other searches, links that open normally, internal addresses and page contents are not sent. Automatic checks leave out the part of an address after "?". The same item is asked for again after an hour at the earliest.
+Other links, internal addresses and page contents are not sent. Automatic checks leave out the part of an address after "?". The same item is asked for again after an hour at the earliest.
 
 Every check is recorded in the activity log, which all users of the platform can see. Tell employees before they install it. They can switch automatic checks off in the toolbar popup.
 
@@ -39,6 +40,6 @@ The popup informs. It does not stop a page from opening.
 | `src/core.js` | Finds what to check in a text, and talks to the platform |
 | `build.py` | Makes the versions for Chromium browsers and Firefox |
 
-Pages that can't show the popup, such as error pages in Chrome, use a system notification instead.
+Pages that can't show the popup, such as error and warning pages in Chrome, get a small window at the same place instead.
 
 Run the tests with `python build.py` and then `node --test core.test.mjs`.

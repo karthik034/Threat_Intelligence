@@ -11,7 +11,7 @@ from pathlib import Path
 
 BASE = Path(__file__).resolve().parent
 LIVE = 'https://threatintelligence-production.up.railway.app'
-VERSION = '1.1.0'
+VERSION = '1.2.0'
 
 
 def manifest(browser):
@@ -24,7 +24,7 @@ def manifest(browser):
         'action': {'default_title': 'Threat Check', 'default_popup': 'popup.html',
                    'default_icon': {str(size): f'icons/{size}.png' for size in (16, 32)}},
         'options_ui': {'page': 'connect.html', 'open_in_tab': True},
-        'permissions': ['activeTab', 'contextMenus', 'notifications', 'scripting', 'storage', 'webNavigation'],
+        'permissions': ['activeTab', 'contextMenus', 'scripting', 'storage', 'webNavigation'],
         # All sites, because the popup is drawn on whichever page was opened.
         'host_permissions': ['http://*/*', 'https://*/*'],
         'web_accessible_resources': [{'resources': ['card.html'], 'matches': ['http://*/*', 'https://*/*']}],
