@@ -36,7 +36,7 @@ These public lists are downloaded once a day while the app is running, and need 
 | [Botvrij.eu](https://www.botvrij.eu/) | MISP feed | Off by default. Free for commercial use, but resale is not allowed, on its own or in a larger package |
 | [IPsum](https://github.com/stamparm/ipsum) | Text list | Public domain |
 | IPsum watch list | Text list | Public domain. Addresses on 3 or more blocklists |
-| [HaGeZi Threat Intelligence](https://github.com/hagezi/dns-blocklists) (mini) | Text list | GPL-3.0. Collected from many public lists, so it counts as suspicious on its own |
+| [HaGeZi Threat Intelligence](https://github.com/hagezi/dns-blocklists) (mini), and its gambling and piracy lists | Text list | GPL-3.0. Collected from many public lists, so each counts as suspicious on its own |
 
 To update them yourself, for example from a scheduled task, run `manage.py update_feeds` and set `AUTO_UPDATE_FEEDS=False` in `.env`.
 
@@ -76,13 +76,13 @@ Each source gives a score from 0 (no known threats) to 100. The highest one coun
 
 - 70 or more: malicious
 - 30 to 69: suspicious
-- Below 30: safe, if at least one source has information about it
+- Below 30: safe, if at least one source has information about it. This is shown as 5, because nothing online is free of risk
 
 When no source knows an indicator, the platform works out the risk from the live details: the age of the domain, its certificate, its hosting, copied brand names and more. Each reason is shown.
 
-- Suspicious (30 to 65): the warning signs add up. Analysis alone never says malicious, unless CIRCL lists the file as malware.
-- Low risk: no serious warning signs, and enough evidence, such as an established domain with a working address.
-- Caution: not enough evidence either way. This is also the answer for a file hash that nobody recognises, because a hash says nothing about what a file does.
+- Suspicious (50 to 65): the warning signs add up. Analysis alone never says malicious, unless CIRCL lists the file as malware.
+- Low risk (5 to 29): no serious warning signs, and enough evidence, such as an established domain with a working address.
+- Caution (30 to 45): not enough evidence either way. This is also the answer for a file hash that nobody recognises, because a hash says nothing about what a file does.
 
 A blocklist entry always means malicious. An allowlist entry means safe for that domain, IP address or file, but not for single pages on it.
 

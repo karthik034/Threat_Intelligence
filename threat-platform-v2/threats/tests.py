@@ -175,7 +175,7 @@ class CheckerTests(Base):
             return combine([Finding(str(i), score, '') for i, score in enumerate(scores)])[:2]
         self.assertEqual(f(), ('caution', None))
         self.assertEqual(f(None, None), ('caution', None))
-        self.assertEqual(f(None, 0), ('safe', 0))
+        self.assertEqual(f(None, 0), ('safe', 5))
         self.assertEqual(f(0, 30), ('suspicious', 30))
         self.assertEqual(f(0, 90), ('malicious', 90))
         self.assertEqual(f(100, 95, 50), ('malicious', 100))
@@ -346,7 +346,7 @@ class AssessmentTests(Base):
         return result.verdict, result.score
 
     def test_low_risk_needs_evidence(self):
-        self.assertEqual(self.verdict('domain', 'plain.org', GOOD_SITE), ('low', 0))
+        self.assertEqual(self.verdict('domain', 'plain.org', GOOD_SITE), ('low', 21))
         self.assertEqual(self.verdict('domain', 'plain.org', GOOD_SITE[:1])[0], 'caution')
         self.assertEqual(self.verdict('domain', 'plain.org', GOOD_SITE[1:])[0], 'caution')
         self.assertEqual(self.verdict('domain', 'plain.org', [part('dns', status='failed')])[0], 'caution')
@@ -361,7 +361,41 @@ class AssessmentTests(Base):
         many = [part('registration', warnings=((35, 'a'), (30, 'b'), (30, 'c')))]
         self.assertEqual(self.verdict('domain', 'paypal-login.com', many), ('suspicious', 65))
         FeedEntry.objects.create(feed=self.feed, indicator_type='ip', value='198.51.100.7', digest=feeds.digest('198.51.100.7'))
-        self.assertEqual(self.verdict('domain', 'plain.org', GOOD_SITE), ('suspicious', 40))
+        self.assertEqual(self.verdict('domain', 'plain.org', GOOD_SITE), ('suspicious', 60))
+
+    def test_every_result_has_a_score_in_the_right_band(self):
+        bands = {'low': range(5, 30), 'caution': range(30, 50), 'suspicious': range(50, 66), 'malicious': range(70, 101)}
+        strong = [part('registration', facts=('established', 'long established')),
+                  part('dns', facts=('online', 'popular')), part('certificate', facts=('trusted certificate',))]
+        address = [part('ip', facts=('checked', 'named'))]
+        cases = [('domain', 'plain.org', s) for s in ([], GOOD_SITE, strong, [part('dns', warnings=((29, 'a'),))],
+                                                     [*GOOD_SITE, part('x', warnings=((29, 'a'),))], [part('x', warnings=((90, 'a'),))])]
+        cases += [('ip', '1.1.1.1', s) for s in ([], address)] + [('url', 'https://plain.org/a', s) for s in ([], strong)]
+        cases += [('hash', 'a' * 64, [part('file', status='empty')])]
+        for case in cases:
+            verdict, score = self.verdict(*case)
+            self.assertIn(score, bands[verdict], case)
+        self.assertLess(self.verdict('domain', 'plain.org', strong)[1], self.verdict('domain', 'plain.org', GOOD_SITE)[1])
+
+    def test_lookup_without_live_details_has_a_score(self):
+        self.client.force_login(self.ravi)
+        for value, score in (('plain.org', 35), ('a' * 64, 45), ('google.com', 5), ('bad.example', 100)):
+            page = self.client.post(reverse('check'), {'indicator': value})
+            self.assertContains(page, f'<strong>{score}</strong><small>/100</small>')
+            self.assertEqual(Event.objects.first().score, score)
+        self.assertFalse(Event.objects.filter(score=None).exists())
+
+    def test_lists_cover_subdomains_and_new_endings(self):
+        def add(*values):
+            for value in values:
+                FeedEntry.objects.create(feed=self.feed, indicator_type='domain', value=value, digest=feeds.digest(value))
+        add('casino-site.org', 'github.io')
+        self.assertEqual(check('m.casino-site.org').source, 'Loaded')
+        self.assertEqual(check('someone.github.io').verdict, 'caution')
+        add('filmsite.one', 'filmsite.xyz', 'filmsite.co.in')
+        result = assess.assess('domain', 'filmsite.com', GOOD_SITE)
+        self.assertEqual((result.verdict, result.score), ('suspicious', 50))
+        self.assertIn('3 other addresses', result.summary)
 
     def test_real_brands_are_not_flagged(self):
         for host in ('google.com', 'google.co.in', 'mail.google.com', 'pineapple.org', 'chased.org', 'plain.org'):
@@ -372,7 +406,7 @@ class AssessmentTests(Base):
     def test_unknown_file_is_never_low_risk(self):
         value = 'a' * 64
         for section in (part('file', status='empty'), part('file', status='failed'), part('file')):
-            self.assertEqual(self.verdict('hash', value, [section]), ('caution', None))
+            self.assertEqual(self.verdict('hash', value, [section]), ('caution', 45))
         self.assertEqual(self.verdict('hash', value, [part('file', facts=('known file',))]), ('low', 10))
         self.assertEqual(self.verdict('hash', value, [part('file', facts=('malware',))]), ('malicious', 90))
 

@@ -229,6 +229,8 @@ def domain_registration(domain):
             found.warnings.append((35 if age < 30 else 20, f'{name} was registered {span(age)} ago. New domains are often used in attacks.'))
         else:
             found.facts.append('established')
+            if age >= 5 * 365:
+                found.facts.append('long established')
             found.good.append(f'{name} was registered {span(age)} ago.')
     if expires and expires < timezone.now():
         found.warnings.append((10, f'The registration of {name} has expired.'))
@@ -408,6 +410,7 @@ def certificate(domain):
     if problem:
         found.warnings.append((20, f'The certificate of {domain} is not trusted: {problem.rstrip(".")}.'))
     else:
+        found.facts.append('trusted certificate')
         found.good.append(f'{domain} has a trusted certificate. This only means the connection is private.')
     return found
 
@@ -485,7 +488,10 @@ def ip_hosting(value):
     found, where = Found(addresses=[value], partial=not geo.ready()), geo.locate(value)
     found.add('Location', where['place'])
     found.add('Network', where['network'])
-    found.add('Reverse DNS', optional(dns.reversename.from_address(value).to_text(), 'PTR') or [])
+    names = optional(dns.reversename.from_address(value).to_text(), 'PTR') or []
+    found.add('Reverse DNS', names)
+    if names:
+        found.facts.append('named')
     tor = on_tor(value)
     found.add('Tor exit address', None if tor is None else 'Yes' if tor else 'No')
     if tor:

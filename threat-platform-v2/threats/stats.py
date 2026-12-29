@@ -51,6 +51,6 @@ def summary(days):
         'pending': [{'id': r.pk, 'reference': r.reference, 'title': r.title, 'severity': r.severity, 'label': r.get_severity_display()}
                     for r in pending.order_by('created_at')[:6]],
         'latest': [{'date': timezone.localtime(e.created_at).strftime('%d %b, %H:%M'), 'employee': e.username,
-                    'indicator': e.indicator, 'type': e.get_indicator_type_display(), 'source': e.source}
+                    'indicator': e.indicator, 'type': e.get_indicator_type_display(), 'score': e.score, 'source': e.source}
                    for e in checks.filter(verdict=Event.Verdict.MALICIOUS)[:6]],
     }

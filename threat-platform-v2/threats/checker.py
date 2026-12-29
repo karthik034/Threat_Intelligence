@@ -2,6 +2,7 @@
 from dataclasses import dataclass, field
 
 from . import feeds, sources
+from .details import domain_parts
 from .indicators import host_of, parse, strip_www
 from .models import Event, IndicatorType, Report, Rule
 from .sources import Finding
@@ -9,6 +10,13 @@ from .sources import Finding
 Verdict = Event.Verdict
 MALICIOUS_FROM = 70
 SUSPICIOUS_FROM = 30
+# Shown when no source knows the indicator. They sit in the middle band, so "unknown" never looks safe.
+UNKNOWN_SCORE = 35
+UNKNOWN_FILE_SCORE = 45
+LOWEST_SCORE = 5  # For what a trusted source vouches for. Nothing online is free of risk.
+# For older log entries that were saved without a score: the start of each level.
+LEVEL_SCORES = {Verdict.MALICIOUS: MALICIOUS_FROM, Verdict.SUSPICIOUS: 50, Verdict.CAUTION: UNKNOWN_SCORE,
+                Verdict.LOW: LOWEST_SCORE, Verdict.SAFE: LOWEST_SCORE}
 REPORT_SCORES = {'low': 40, 'medium': 60, 'high': 85, 'critical': 95}
 
 
@@ -17,7 +25,7 @@ class Result:
     kind: str
     value: str
     verdict: str
-    score: int | None
+    score: int
     source: str
     detail: str
     findings: list = field(default_factory=list)
@@ -47,14 +55,26 @@ def find_reports(kind, value):
         status=Report.Status.APPROVED, indicator_type=kind, indicator__in=values) if report.indicator in values]
 
 
+def parent_domains(domain):
+    """The names above a domain that have the same owner. On hosting services that is each customer's own name."""
+    owner = domain_parts(domain).top_domain_under_public_suffix
+    labels = domain.split('.')
+    names = {'.'.join(labels[i:]) for i in range(1, len(labels))}
+    return {name for name in names if owner and (name == owner or name.endswith('.' + owner))}
+
+
 def local_findings(kind, value):
     """What employees reported and what the downloaded feeds say. Nothing leaves this computer."""
     values = {value}
     if kind == IndicatorType.DOMAIN:
         values |= {strip_www(value), 'www.' + strip_www(value)}
     findings = [Finding('Internal report', REPORT_SCORES[r.severity], r.title) for r in find_reports(kind, value)]
-    for name, entry in {entry.feed.name: entry for entry in feeds.find(values)}.items():
-        findings.append(Finding(name, entry.feed.score, entry.event.title if entry.event else 'Listed in this feed.'))
+    parents = parent_domains(value) if kind == IndicatorType.DOMAIN else set()
+    # The exact name comes last, so it wins when a feed lists both.
+    entries = sorted(feeds.find(values | parents), key=lambda entry: entry.value in values)
+    for name, entry in {e.feed.name: e for e in entries if e.value in values or e.event is None}.items():
+        detail = entry.event.title if entry.event else 'Listed in this feed.'
+        findings.append(Finding(name, entry.feed.score, detail if entry.value in values else f'{entry.value} is listed in this feed.'))
     return findings
 
 
@@ -67,7 +87,7 @@ def combine(findings):
         return (Verdict.MALICIOUS if score >= MALICIOUS_FROM else Verdict.SUSPICIOUS), score, worst
     clean = next((f for f in findings if f.score is not None), None)
     if clean:
-        return Verdict.SAFE, 0, clean
+        return Verdict.SAFE, LOWEST_SCORE, clean
     return Verdict.CAUTION, None, None
 
 
@@ -81,7 +101,7 @@ def check(text):
     trusted = Finding('Allowlist', 0, f'Matches the allowed entry {rule.value}.') if rule else None
     # A trusted site such as github.com can still host a bad page, so trust doesn't cover full web addresses.
     if trusted and kind != IndicatorType.URL and not findings:
-        return Result(kind, value, Verdict.SAFE, 0, trusted.source, trusted.detail)
+        return Result(kind, value, Verdict.SAFE, LOWEST_SCORE, trusted.source, trusted.detail)
 
     lookup = strip_www(value) if kind == IndicatorType.DOMAIN else value
     findings += sources.ask_all(kind, lookup)
@@ -97,6 +117,7 @@ def check(text):
     verdict, score, deciding = combine(findings)
     if deciding:
         return Result(kind, value, verdict, score, deciding.source, deciding.detail, findings)
+    score = UNKNOWN_FILE_SCORE if kind == IndicatorType.HASH else UNKNOWN_SCORE
     if not sources.configured():
         detail = 'No match in your threat feeds, reports or lists.'
     elif any(not f.answered for f in findings):

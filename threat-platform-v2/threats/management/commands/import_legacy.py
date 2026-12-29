@@ -8,6 +8,7 @@ from django.core.management import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
+from threats.checker import LEVEL_SCORES
 from threats.indicators import parse
 from threats.models import Event, IndicatorType, User
 
@@ -85,6 +86,7 @@ class Command(BaseCommand):
                 indicator_type='' if login else kind_of(visited),
                 indicator='' if login else visited or '',
                 verdict='' if login else VERDICTS.get(classification, Event.Verdict.CAUTION),
+                score=None if login else LEVEL_SCORES[VERDICTS.get(classification, Event.Verdict.CAUTION)],
                 source='' if login else 'Original app',
                 detail=(f'From {visited}' if login else classification or '')[:255],
                 imported=True, created_at=when))

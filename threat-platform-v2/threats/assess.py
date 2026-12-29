@@ -9,14 +9,20 @@ from dataclasses import dataclass, field
 from django.db.models import Sum
 
 from . import feeds
+from .checker import LOWEST_SCORE, UNKNOWN_FILE_SCORE, UNKNOWN_SCORE
 from .details import domain_parts
 from .indicators import host_of, strip_www
-from .models import Event, Feed, IndicatorType
+from .models import Event, Feed, FeedEntry, IndicatorType
 
 Verdict = Event.Verdict
 SOURCE = 'Platform analysis'
+# Warning points needed for "suspicious". The score is worked out from the points below.
 SUSPICIOUS_FROM = 30
 HIGHEST = 65
+# A low-risk score starts here and goes down with each piece of evidence. Nothing goes below LOWEST_SCORE.
+LOW_START = 25
+EVIDENCE = {'established': 4, 'long established': 6, 'popular': 6, 'trusted certificate': 3, 'checked': 5, 'named': 3}
+LOW_HIGHEST = 29
 LISTED_ADDRESS = 40
 
 # Names that fake sign-in pages often copy. Only the name is compared, not the ending.
@@ -44,7 +50,7 @@ SHARED_HOSTS = {
 @dataclass
 class Assessment:
     verdict: str
-    score: int | None
+    score: int
     summary: str
     warnings: list = field(default_factory=list)
     good: list = field(default_factory=list)
@@ -107,6 +113,23 @@ def is_shared(kind, host):
     return base.is_private or (site in SHARED_HOSTS and (kind == IndicatorType.URL or strip_www(host) != site))
 
 
+def listed_family(host):
+    """Banned sites often return under a new ending, so count how many endings of the same name are listed."""
+    name = domain_parts(host).domain
+    if len(name) < 5:
+        return None
+    found = {}
+    for value, feed in FeedEntry.objects.filter(
+            feed__enabled=True, indicator_type=IndicatorType.DOMAIN, value__startswith=name + '.').values_list(
+            'value', 'feed__name')[:200]:
+        if domain_parts(value).domain == name:
+            found.setdefault(feed, set()).add(value)
+    feed = max(found, key=lambda item: len(found[item]), default=None)
+    if feed is None or len(found[feed]) < 3:
+        return None
+    return 30, f'{len(found[feed])} other addresses named "{name}" are listed in {feed}.'
+
+
 def feeds_loaded():
     return bool(Feed.objects.filter(enabled=True).aggregate(total=Sum('entry_count'))['total'])
 
@@ -130,6 +153,9 @@ def assess(kind, value, sections, listed_by=None):
         shared = is_shared(kind, host)
         if shared or 'popular' not in facts:
             warnings = name_warnings(host) + warnings
+            family = None if shared or listed_by else listed_family(host)
+            if family:
+                warnings.append(family)
         # A popular site needs no age. Otherwise an attacker's new site could look fine.
         known = facts >= {'established', 'online'} or facts >= {'popular', 'online'}
     else:
@@ -148,11 +174,14 @@ def assess(kind, value, sections, listed_by=None):
         unknown.append('Your threat feeds hold no data yet, so they could not be checked.')
 
     warnings = sorted(dict.fromkeys(warnings), key=lambda item: -item[0])
-    score, reasons = min(HIGHEST, sum(points for points, _ in warnings)), [reason for _, reason in warnings]
-    if score >= SUSPICIOUS_FROM:
-        return Assessment(Verdict.SUSPICIOUS, score, reasons[0], reasons, good, unknown,
+    points, reasons = sum(points for points, _ in warnings), [reason for _, reason in warnings]
+    if points >= SUSPICIOUS_FROM:
+        return Assessment(Verdict.SUSPICIOUS, min(HIGHEST, 20 + points), reasons[0], reasons, good, unknown,
                           'Do not sign in, pay or download anything. Ask your security team to review it.')
     if known and loaded and not shared:
+        found = {fact for section in sections for fact in section.facts}
+        score = LOW_START - sum(value for fact, value in EVIDENCE.items() if fact in found) + points
+        score = max(LOWEST_SCORE, min(LOW_HIGHEST, score))
         return Assessment(Verdict.LOW, score, 'No source lists it as a threat, and no serious warning signs were found.',
                           reasons, good, unknown,
                           'Proceed with normal care. A trusted site can still be hacked, so be alert to unexpected requests.')
@@ -162,7 +191,7 @@ def assess(kind, value, sections, listed_by=None):
         summary = 'It does not point to a working address, so it could not be analysed fully.'
     else:
         summary = 'No source lists it as a threat, but there is not enough evidence to call it low risk.'
-    return Assessment(Verdict.CAUTION, max(score, 20), summary, reasons, good, unknown,
+    return Assessment(Verdict.CAUTION, UNKNOWN_SCORE + points // 3, summary, reasons, good, unknown,
                       'Confirm it with the sender through another channel before you use it.')
 
 
@@ -183,7 +212,7 @@ def assess_file(section, warnings, good, unknown):
         summary = 'No available source recognises this file.'
         unknown.append('A hash only identifies a file. What the file does cannot be worked out from it.')
     return Assessment(
-        Verdict.CAUTION, None, summary, reasons, good, unknown,
+        Verdict.CAUTION, UNKNOWN_FILE_SCORE, summary, reasons, good, unknown,
         'Do not open the file until an antivirus scan of the file itself is clean, and confirm who sent it.')
 
 

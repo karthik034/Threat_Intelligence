@@ -12,7 +12,7 @@
   <div class="scroll"><table class="stack">
     <thead><tr><th>Indicator</th><th>Type</th><th>Verdict</th><th class="number">Score</th><th>Source</th><th>User</th><th>Time</th></tr></thead>
     <tbody>
-    {% for event in page %}<tr><td class="value"><strong>{{ event.indicator }}</strong></td><td data-label="Type">{{ event.get_indicator_type_display }}</td><td data-label="Verdict"><span class="tag {{ event.verdict }}">{{ event.get_verdict_display }}</span></td><td data-label="Score" class="number">{{ event.score|default_if_none:"N/A" }}</td><td data-label="Source"><span>{{ event.source }}{% if event.verdict != 'safe' %}<small>{{ event.detail }}</small>{% endif %}</span></td><td data-label="User">{{ event.username }}</td><td data-label="Time" class="date">{{ event.created_at|date:"j M Y, H:i" }}</td></tr>{% endfor %}
+    {% for event in page %}<tr><td class="value"><strong>{{ event.indicator }}</strong></td><td data-label="Type">{{ event.get_indicator_type_display }}</td><td data-label="Verdict"><span class="tag {{ event.verdict }}">{{ event.get_verdict_display }}</span></td><td data-label="Score" class="number">{{ event.score }}</td><td data-label="Source"><span>{{ event.source }}{% if event.verdict != 'safe' %}<small>{{ event.detail }}</small>{% endif %}</span></td><td data-label="User">{{ event.username }}</td><td data-label="Time" class="date">{{ event.created_at|date:"j M Y, H:i" }}</td></tr>{% endfor %}
     </tbody>
   </table></div>
   {% include 'threats/_pages.html' %}

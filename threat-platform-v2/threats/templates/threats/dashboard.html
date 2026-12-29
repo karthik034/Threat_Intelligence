@@ -24,7 +24,7 @@
     <section class="panel"><header><h2>Lookups by verdict</h2></header><div class="body bars" id="verdicts"></div></section>
     <section class="panel wide">
       <header><h2>Recent malicious detections</h2><a href="{% url 'log' %}?verdict=malicious">View all</a></header>
-      <table class="stack"><thead><tr><th>Indicator</th><th>Type</th><th>Source</th><th>User</th><th>Time</th></tr></thead><tbody id="latest"></tbody></table>
+      <table class="stack"><thead><tr><th>Indicator</th><th>Type</th><th class="number">Score</th><th>Source</th><th>User</th><th>Time</th></tr></thead><tbody id="latest"></tbody></table>
     </section>
     <section class="panel">
       <header><h2>Pending review</h2><a href="{% url 'reports' %}?status=pending">View all</a></header>

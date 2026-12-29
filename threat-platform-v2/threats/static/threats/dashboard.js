@@ -137,8 +137,8 @@
       box.querySelectorAll('[data-spark]').forEach(drawSpark);
       const cell = (label, text, className = '') => el('td', { 'data-label': label, className, textContent: text });
       document.getElementById('latest').replaceChildren(...(data.latest.length ? data.latest.map((r) => el('tr', {},
-        el('td', { className: 'value' }, el('strong', { textContent: r.indicator })), cell('Type', r.type), cell('Source', r.source), cell('User', r.employee), cell('Time', r.date, 'date')))
-        : [el('tr', {}, el('td', { colSpan: 5, className: 'muted', textContent: 'No malicious detections in this period.' }))]));
+        el('td', { className: 'value' }, el('strong', { textContent: r.indicator })), cell('Type', r.type), cell('Score', r.score, 'number'), cell('Source', r.source), cell('User', r.employee), cell('Time', r.date, 'date')))
+        : [el('tr', {}, el('td', { colSpan: 6, className: 'muted', textContent: 'No malicious detections in this period.' }))]));
       list('pending', data.pending.map((r) => [
         el('div', {}, el('a', { href: `${box.dataset.report}${r.id}/`, textContent: r.title }), el('span', { textContent: r.reference })),
         el('span', { className: 'severity ' + r.severity, textContent: r.label })]), 'No reports are pending review.');

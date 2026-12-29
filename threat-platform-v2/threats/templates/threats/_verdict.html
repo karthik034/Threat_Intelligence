@@ -1,8 +1,8 @@
 {% load ui %}<section class="panel result" id="result">
   {% include 'threats/_verdict_head.html' %}
   <table class="stack"><thead><tr><th>Source</th><th>Finding</th><th class="number">Score</th></tr></thead><tbody>
-    {% for finding in result.findings %}<tr><td class="value"><strong>{{ finding.source }}</strong></td><td data-label="Finding">{{ finding.detail }}</td><td data-label="Score" class="number">{{ finding.score|default_if_none:"N/A" }}</td></tr>
-    {% empty %}<tr><td class="value"><strong>{{ result.source }}</strong></td><td data-label="Finding">{{ result.detail }}</td><td data-label="Score" class="number">{{ result.score|default_if_none:"N/A" }}</td></tr>{% endfor %}
+    {% for finding in result.findings %}<tr><td class="value"><strong>{{ finding.source }}</strong></td><td data-label="Finding">{{ finding.detail }}</td><td data-label="Score" class="number">{{ finding.score|default_if_none:"No record" }}</td></tr>
+    {% empty %}<tr><td class="value"><strong>{{ result.source }}</strong></td><td data-label="Finding">{{ result.detail }}</td><td data-label="Score" class="number">{% if result.verdict == 'caution' %}No match{% else %}{{ result.score }}{% endif %}</td></tr>{% endfor %}
   </tbody></table>
   <footer class="actions">
     {% for report in reports %}<a class="button second" href="{% url 'report' report.pk %}">{% icon 'flag' %}View report {{ report.reference }}</a>{% empty %}<a class="button second" href="{% url 'report_add' %}?indicator={{ result.value|urlencode:'' }}">{% icon 'flag' %}Create threat report</a>{% endfor %}

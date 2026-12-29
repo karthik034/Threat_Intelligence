@@ -45,6 +45,12 @@ DEFAULT_FEEDS = [
     {'name': 'HaGeZi Threat Intelligence', 'format': 'text', 'enabled': True, 'score': 65,
      'url': 'https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/tif.mini-onlydomains.txt',
      'terms': 'GPL-3.0, by HaGeZi. Domains used for malware, phishing and scams'},
+    {'name': 'HaGeZi Gambling Sites', 'format': 'text', 'enabled': True, 'score': 40,
+     'url': 'https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/gambling.mini-onlydomains.txt',
+     'terms': 'GPL-3.0, by HaGeZi. Betting and casino sites'},
+    {'name': 'HaGeZi Piracy Sites', 'format': 'text', 'enabled': True, 'score': 50,
+     'url': 'https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/anti.piracy-onlydomains.txt',
+     'terms': 'GPL-3.0, by HaGeZi. Sites that share films, software and more illegally'},
 ]
 
 # MISP attribute types, with the position of the useful part in combined values such as "domain|ip".
@@ -158,9 +164,13 @@ def load_text(feed):
     found = parsed((line.split()[0] for line in lines if line and line[0] not in '#;/'), MAX_LINES)
     if not found:
         raise FeedError('The feed was empty, so the earlier entries were kept.')
+    # Change only what is different, so a long list isn't written again every day.
+    old = {(kind, value): pk for pk, kind, value in feed.entries.values_list('pk', 'indicator_type', 'value').iterator()}
+    gone = [pk for item, pk in old.items() if item not in found]
     with transaction.atomic():
-        feed.entries.all().delete()
-        save_entries(feed, found)
+        for i in range(0, len(gone), 500):
+            FeedEntry.objects.filter(pk__in=gone[i:i + 500]).delete()
+        save_entries(feed, [item for item in found if item not in old])
 
 
 def update(feed):
