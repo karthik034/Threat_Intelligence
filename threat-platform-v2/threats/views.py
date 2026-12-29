@@ -9,11 +9,12 @@ from django.contrib.auth.views import PasswordChangeView
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db.models import Case, Count, F, Q, Sum, When
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.templatetags.static import static
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_POST, require_safe
 
 from . import assess, details, exports, feeds, sources, stats
 from .activity import record_check, submit_report
@@ -48,7 +49,7 @@ def home(request):
 
 @login_required
 def guide(request):
-    return render(request, 'threats/guide.html')
+    return render(request, 'threats/guide.html', {'find': request.build_absolute_uri(reverse('find')) + '?q=%s'})
 
 
 def live_details(event):
@@ -78,8 +79,35 @@ def check(request):
     feeds.update_if_due()
     # An address with ?indicator= only fills in the field. Nothing is looked up until the form is sent.
     form = CheckForm(request.POST or None, initial={'indicator': request.GET.get('indicator', '')})
+    return lookup_page(request, form)
+
+
+@login_required
+@require_safe
+def find(request):
+    """What browsers open when someone types the shortcut and an indicator in the address bar."""
+    if 'prefetch' in request.headers.get('Sec-Purpose', ''):
+        # The browser is guessing while the user still types. A lookup is recorded, so wait for Enter.
+        return HttpResponse(status=503)
+    text = {'indicator': request.GET.get('q', '').strip()}
+    if not text['indicator']:
+        return redirect('check')
+    # Browsers say where a request comes from. Other sites can link here, but not start lookups in someone's name.
+    typed = request.headers.get('Sec-Fetch-Site') in ('none', 'same-origin')
+    return lookup_page(request, CheckForm(text) if typed else CheckForm(initial=text))
+
+
+def opensearch(request):
+    """Describes the search address, so browsers can offer to add it."""
+    return render(request, 'threats/opensearch.xml', {
+        'find': request.build_absolute_uri(reverse('find')), 'icon': request.build_absolute_uri(static('threats/icon.svg')),
+    }, content_type='application/opensearchdescription+xml')
+
+
+def lookup_page(request, form):
+    """The lookup form. When the form was filled in and sent, the result is below it."""
     context = {'form': form, 'now': timezone.now(), 'live': settings.LIVE_DETAILS, 'outside': sources.configured()}
-    if request.method == 'POST' and form.is_valid():
+    if form.is_valid():
         kind, value = form.cleaned_data['indicator']
         result = record_check(request.user, value, client_ip(request))
         context |= {'result': result, 'reports': find_reports(kind, value), **live_details(result.event)}

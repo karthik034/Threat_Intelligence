@@ -34,6 +34,24 @@ Settings are in `.env`, which `run.bat` creates. Never share or commit this file
 
 The design lives in `threats/static/threats`. Colours, sizes and timings are set once, in `tokens.css`. There is no build step. [DESIGN.md](DESIGN.md) describes the colours, components and motion. The fonts are Inter and JetBrains Mono, both under the SIL Open Font License, which is included next to them.
 
+## Look up from the browser's address bar
+
+With a shortcut set up, people type `ti`, a space and an indicator in the address bar, and the result opens. The user guide in the app has the address to copy and the steps for Chrome, Edge, Brave and Firefox. No extension is needed. People have to be signed in.
+
+A full address typed without the shortcut opens directly, so it isn't checked.
+
+An administrator can set the shortcut on managed computers with a policy instead. Replace `YOUR-ADDRESS` in these examples:
+
+- [Chrome 128 or newer](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/components/search_engines/site_search_policy_handler.cc), and [Brave, which supports Chromium's policies](https://support.brave.app/hc/en-us/articles/360039248271): `SiteSearchSettings`
+
+      [{"name": "Threat Intelligence", "shortcut": "ti", "url": "https://YOUR-ADDRESS/find/?q={searchTerms}"}]
+
+- [Firefox 139 or newer](https://firefox-admin-docs.mozilla.org/reference/policies/searchengines/): `SearchEngines`, in `policies.json`
+
+      {"policies": {"SearchEngines": {"Add": [{"Name": "Threat Intelligence", "Alias": "ti", "Method": "GET", "URLTemplate": "https://YOUR-ADDRESS/find/?q={searchTerms}"}]}}}
+
+- Edge: [`ManagedSearchEngines`](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies/managedsearchengines) also fixes the whole list of search engines and the default one, so adding the shortcut by hand is usually better.
+
 ## Threat feeds
 
 These public lists are downloaded once a day while the app is running, and need no key. Checks are compared with them on your own computer, so nothing people check is sent out. Turn them on or off, or add your own MISP feed or text list, on the Threat feeds page.

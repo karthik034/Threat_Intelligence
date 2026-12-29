@@ -11,6 +11,7 @@ from datetime import date, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
+from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
 from django.conf import settings
@@ -59,7 +60,7 @@ class AccessTests(Base):
     admin_pages = ['dashboard', 'failed_logins', 'employees', 'employee_add', 'rules', 'feeds', 'dashboard_data']
 
     def test_every_page_needs_login(self):
-        for name in ['home', 'check', 'log', 'reports', 'report_add', 'alerts', 'api_keys', 'guide', 'search', 'password_change', *self.admin_pages]:
+        for name in ['home', 'check', 'log', 'reports', 'report_add', 'alerts', 'api_keys', 'guide', 'search', 'find', 'password_change', *self.admin_pages]:
             for method in (self.client.get, self.client.post):
                 response = method(reverse(name))
                 self.assertEqual(response.status_code, 302, name)
@@ -919,6 +920,49 @@ class ApiTests(Base):
         self.client.force_login(self.ravi)
         self.client.post(url)
         self.assertEqual(ApiKey.objects.count(), 1)
+
+
+class AddressBarTests(Base):
+    def find(self, text, **headers):
+        return self.client.get(reverse('find'), {'q': text}, headers=headers)
+
+    def test_typing_in_the_address_bar_looks_it_up(self):
+        self.client.force_login(self.ravi)
+        page = self.find(' https://bad.example/login?a=1&b=2 ', sec_fetch_site='none')
+        self.assertContains(page, 'Known threat.')
+        event = Event.objects.get()
+        self.assertEqual((event.user, event.indicator, event.verdict),
+                         (self.ravi, 'https://bad.example/login?a=1&b=2', 'malicious'))
+
+    def test_signing_in_first_keeps_what_was_typed(self):
+        page = self.find('bad.example/a?b=1&c=2', sec_fetch_site='none')
+        login = self.client.post(page.url, {'username': 'ravi', 'password': PASSWORD, 'next': parse_qs(urlsplit(page.url).query)['next'][0]})
+        self.client.get(login.url, headers={'sec-fetch-site': 'same-origin'})
+        self.assertEqual(Event.objects.get(kind='domain_check').indicator, 'http://bad.example/a?b=1&c=2')
+
+    def test_other_sites_and_guesses_do_not_start_lookups(self):
+        self.client.force_login(self.ravi)
+        for headers in ({}, {'sec_fetch_site': 'cross-site'}, {'sec_fetch_site': 'same-site'}):
+            self.assertContains(self.find('bad.example', **headers), 'value="bad.example"')
+        self.assertEqual(self.find('bad.example', sec_fetch_site='none', sec_purpose='prefetch;prerender').status_code, 503)
+        self.assertEqual(self.client.post(reverse('find') + '?q=bad.example').status_code, 405)
+        self.assertFalse(Event.objects.exists())
+
+    def test_ordinary_words_explain_what_to_type(self):
+        self.client.force_login(self.ravi)
+        page = self.find('weather <b>today', sec_fetch_site='none')
+        self.assertContains(page, 'Enter a valid domain')
+        self.assertContains(page, 'value="weather &lt;b&gt;today"')
+        self.assertRedirects(self.find('', sec_fetch_site='none'), reverse('check'))
+        self.assertFalse(Event.objects.exists())
+
+    def test_browsers_can_discover_it(self):
+        self.assertContains(self.client.get(reverse('login')), 'href="/opensearch.xml"')
+        reply = self.client.get(reverse('opensearch'))
+        self.assertEqual(reply['Content-Type'], 'application/opensearchdescription+xml')
+        self.assertContains(reply, 'template="http://testserver/find/?q={searchTerms}"')
+        self.client.force_login(self.ravi)
+        self.assertContains(self.client.get(reverse('guide')), 'http://testserver/find/?q=%s')
 
 
 class PageTests(Base):

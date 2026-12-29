@@ -5,7 +5,7 @@ from django.urls import reverse
 MENU = [
     ('Operations', [
         ('dashboard', 'Dashboard', 'dashboard', True, ()),
-        ('check', 'Indicator lookup', 'search', False, ()),
+        ('check', 'Indicator lookup', 'search', False, ('find',)),
         ('alerts', 'Alerts', 'bell', False, ()),
     ]),
     ('Intelligence', [

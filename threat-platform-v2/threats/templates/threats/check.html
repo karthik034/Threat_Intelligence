@@ -1,10 +1,11 @@
 {% extends 'base.html' %}
 {% load ui %}
 {% block title %}Indicator lookup{% endblock %}
+{% block here %}From the address bar{% endblock %}
 {% block content %}
 <header class="head"><div><h1>Indicator lookup</h1><p>Check a domain, IP address, URL or file hash against your intelligence sources.</p></div></header>
 <section class="panel console">
-  <form method="post" data-busy="Checking">{% csrf_token %}
+  <form method="post" action="{% url 'check' %}" data-busy="Checking">{% csrf_token %}
     <label for="id_indicator">Indicator</label>
     <div>{% icon 'search' %}<input id="id_indicator" name="indicator" type="text" value="{{ form.indicator.value|default:'' }}" placeholder="example.com, 203.0.113.9 or https://example.com/login" maxlength="3000" autocomplete="off" autocapitalize="none" spellcheck="false" required{% if not result %} autofocus{% endif %}{% if form.indicator.errors %} aria-invalid="true" aria-describedby="error"{% endif %}><button>Look up</button></div>
     {% for error in form.indicator.errors %}<p class="error" id="error">{{ error }}</p>{% endfor %}
