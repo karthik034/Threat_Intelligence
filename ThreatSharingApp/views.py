@@ -17,7 +17,7 @@ import socket
 username = ""
 details = None
 
-api = Maltiverse(auth_token="eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJleHAiOjIzNjcwMzM4NzYsImlhdCI6MTczNjMxMzg3Niwic3ViIjoyMDc1MiwidXNlcm5hbWUiOiJrYWxlZW0ubW1kIiwiYWRtaW4iOmZhbHNlLCJ0ZWFtX2lkIjpudWxsLCJ0ZWFtX25hbWUiOm51bGwsInRlYW1fbGVhZGVyIjpmYWxzZSwidGVhbV9yZXNlYXJjaGVyIjpmYWxzZSwidGVhbV9pbmRleCI6bnVsbCwiYXBpX2xpbWl0IjoxMDB9.R2lGorrRds3LTmyhA9dzANDFCLAUjUG0muzQYoTwmqw")
+api = Maltiverse(auth_token=os.environ.get("MALTIVERSE_API_KEY", ""))
 
 def VisualizeThreat(request):
     if request.method == 'GET':
