@@ -2,10 +2,13 @@
 .status{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
 .sync{display:flex;gap:9px;align-items:center;color:var(--text-2);font-size:var(--size-s);font-variant-numeric:tabular-nums}
 .sync.beat .light{animation:beat .9s var(--ease)}
-.ranges{display:flex;padding:3px;border:1px solid var(--line-strong);border-radius:var(--r-m);background:var(--surface)}
+.ranges{position:relative;display:flex;padding:3px;border:1px solid var(--line-strong);border-radius:var(--r-m);background:var(--inset);box-shadow:var(--sunk)}
 .ranges button{min-height:30px;padding:3px 13px;border-radius:var(--r-s);background:none;color:var(--text-2);font-weight:500}
-.ranges button:hover{color:var(--text)}
-.ranges [aria-pressed=true]{background:var(--surface-3);color:var(--text);box-shadow:inset 0 0 0 1px var(--line-strong)}
+.ranges button:is(:hover,:active){background:none;color:var(--text)}
+.ranges [aria-pressed=true]{color:var(--text)}
+/* The marker behind the chosen period. app.js tells it where to go. */
+.ranges::before{content:"";position:absolute;inset:3px auto 3px 0;width:var(--wide,0);transform:translateX(var(--from,0));border-radius:var(--r-s);background:var(--surface-3);box-shadow:inset 0 0 0 1px var(--accent-line)}
+.ranges.ready::before{transition:transform var(--t-component) var(--ease),width var(--t-component) var(--ease)}
 #dashboard{transition:opacity var(--t-hover)}
 #dashboard.loading{opacity:.55}
 
@@ -19,8 +22,11 @@
 .kpis span .icon{width:1rem;height:1rem;color:var(--tone)}
 .kpis .malicious{--tone:var(--chart-malicious)}
 .kpis .suspicious{--tone:var(--chart-suspicious)}
+.kpis .signins{--tone:var(--purple-mark)}
+.kpis a:last-child{--tone:var(--chart-support)}
 .kpis strong{display:block;margin:8px 0 2px;font-size:2.125rem;font-weight:600;line-height:1.15;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
-.kpis i{position:absolute;inset:auto 0 0;height:38px}
+.kpis small{min-height:1.55em}
+.kpis i{position:absolute;inset:auto 0 0;height:38px;background:linear-gradient(#0000,color-mix(in srgb,var(--inset) 45%,#0000))}
 .kpis svg:not(.icon){display:block;width:100%;height:100%;overflow:visible}
 .kpis .line{fill:none;stroke:var(--tone);stroke-width:1.5;stroke-linejoin:round}
 .kpis .area{fill:var(--tone);opacity:.12}
@@ -33,29 +39,41 @@
 .board .wide{grid-column:span 8}
 .board .half{grid-column:span 6}
 .board .full{grid-column:1/-1}
-.board .panel{animation:rise 320ms var(--ease) backwards}
+.board .panel{animation:rise 340ms var(--ease-out) backwards;transition:border-color var(--t-hover) var(--ease),box-shadow var(--t-hover) var(--ease)}
+.board .panel:hover{border-color:var(--line-strong);box-shadow:var(--lift)}
 .board .panel:nth-child(2){animation-delay:40ms}
 .board .panel:nth-child(n+3){animation-delay:80ms}
 .board .panel:nth-child(n+5){animation-delay:120ms}
 .seen .board .panel{animation:none}
 .legend{display:flex;gap:4px;margin:0;padding:0;list-style:none;font-size:var(--size-s)}
 .legend button{min-height:28px;padding:2px 9px;gap:7px;border-radius:var(--r-s);background:none;color:var(--text);font-weight:500;font-size:inherit}
-.legend button:hover{background:var(--surface-3)}
+.legend button:is(:hover,:active){background:var(--surface-3)}
 .legend [aria-pressed=false]{color:var(--text-2);text-decoration:line-through}
 .legend [aria-pressed=false] .key{opacity:.3}
-.plot{height:15.75rem}
+.plot{height:15.75rem;padding:12px 14px 6px 6px;border:1px solid var(--chart-grid);border-radius:var(--r-m);background:var(--inset);box-shadow:var(--sunk);--text-2:var(--text-2-raised)}
 .plot svg{display:block;overflow:visible}
 .plot text{font-size:.72rem!important}
 .plot text,.heat text{fill:var(--text-2);font:500 11.5px var(--sans);font-variant-numeric:tabular-nums}
-.grid{stroke:var(--line)}
+.grid{stroke:var(--chart-grid)}
 .axis{stroke:var(--field)}
 .hit{fill:transparent;transition:fill var(--t-instant)}
 .column:is(:hover,:focus-visible) .hit{fill:color-mix(in srgb,var(--text) 6%,transparent)}
 .column:focus{outline:none}
-.column:focus-visible .hit{stroke:var(--accent);stroke-width:2}
+.column:focus-visible .hit{stroke:var(--chart);stroke-width:2}
+.activity .line{fill:none;stroke:var(--chart);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.activity .area{fill:url(#ember-fade)}
+.fade-top{stop-color:var(--chart);stop-opacity:.38}
+.fade-end{stop-color:var(--chart);stop-opacity:.02}
+.guide{stroke:var(--text-2);stroke-width:1;stroke-dasharray:3 3}
+.dot{fill:var(--chart);stroke:var(--inset);stroke-width:2}
+.guide,.dot{opacity:0;transition:opacity var(--t-instant)}
+.pointing :is(.guide,.dot){opacity:1}
+.activity.enter .line{animation:trace var(--t-chart) var(--ease-out) backwards}
+.activity.enter .area{animation:fade var(--t-chart) 120ms var(--ease-out) backwards}
+@keyframes trace{from{clip-path:inset(-8px 100% -8px 0)}to{clip-path:inset(-8px -8px -8px 0)}}
 .fill.malicious{fill:var(--chart-malicious)}
 .fill.suspicious{fill:var(--chart-suspicious)}
-.enter .fill{transform-box:view-box;transform-origin:0 var(--floor,216px);animation:grow var(--t-chart) var(--ease) backwards}
+.enter .fill{transform-box:view-box;transform-origin:0 var(--floor,216px);animation:grow var(--t-chart) var(--ease-out) backwards}
 @keyframes grow{from{transform:scaleY(0)}}
 .board details{margin-top:10px;font-size:var(--size-s)}
 .bars{display:grid;align-content:start;gap:15px}
@@ -65,7 +83,7 @@
 .bars a>span:first-child{display:flex;gap:9px;align-items:center;overflow-wrap:anywhere;transition:color var(--t-hover)}
 .bars a>span:nth-child(2){color:var(--text-2);font-variant-numeric:tabular-nums}
 .track{grid-column:1/-1;height:6px;border-radius:3px;background:var(--chart-rail);overflow:hidden}
-.bar-fill{display:block;height:100%;border-radius:0 3px 3px 0;background:var(--chart);transition:width var(--t-chart) var(--ease)}
+.bar-fill{display:block;height:100%;border-radius:0 3px 3px 0;background:var(--chart);transition:width var(--t-chart) var(--ease-out)}
 .bar-fill:is(.malicious,.critical){background:var(--chart-malicious)}
 .bar-fill:is(.suspicious,.high){background:var(--chart-suspicious)}
 .bar-fill:is(.caution,.medium){background:var(--medium)}
@@ -73,13 +91,13 @@
 .bar-fill.safe{background:var(--good)}
 .heat{overflow-x:auto}
 .heat svg{display:block;width:100%;height:auto}
-.heat rect{fill:var(--surface-3);transition:fill var(--t-chart)}
+.heat rect{fill:var(--heat-0);transition:fill var(--t-chart)}
 .heat .cell:is(:hover,:focus-visible){stroke:var(--text);stroke-width:1.5}
 .heat .cell:focus{outline:none}
-.heat .h1{fill:rgb(var(--heat)/.24)}
-.heat .h2{fill:rgb(var(--heat)/.46)}
-.heat .h3{fill:rgb(var(--heat)/.7)}
-.heat .h4{fill:rgb(var(--heat))}
+.heat .h1{fill:var(--heat-1)}
+.heat .h2{fill:var(--heat-2)}
+.heat .h3{fill:var(--heat-3)}
+.heat .h4{fill:var(--heat-4)}
 .heat-key{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:12px 0 0;color:var(--text-2);font-size:var(--size-s)}
 .heat-key svg{width:92px;min-width:0;height:12px}
 .sources{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,19rem),1fr));margin:0;padding:0;overflow:hidden;list-style:none}
@@ -87,7 +105,7 @@
 .sources div{flex:1}
 .sources strong{display:block;font-weight:550}
 .sources small{font-variant-numeric:tabular-nums}
-.tip{position:fixed;z-index:12;min-width:170px;padding:10px 14px;border:1px solid var(--line-strong);border-radius:var(--r-m);background:var(--surface-3);font-size:var(--size-s);pointer-events:none;box-shadow:var(--shadow);animation:fade var(--t-instant)}
+.tip{position:fixed;z-index:12;min-width:170px;padding:10px 14px;border:1px solid var(--line-strong);border-radius:var(--r-m);background:var(--surface-2);font-size:var(--size-s);pointer-events:none;box-shadow:var(--shadow);animation:fade var(--t-instant)}
 .tip b{display:block;margin-bottom:4px}
 .tip div{display:flex;gap:8px;align-items:center}
 .tip strong{margin-left:auto;padding-left:16px;font-variant-numeric:tabular-nums}
@@ -99,7 +117,8 @@
 .kpis a:nth-child(n+4){grid-column:span 3;border-top:1px solid var(--line)}
 .kpis a:nth-child(4){border-left:0}
 .board .panel{grid-column:span 6}
-.board :is(.wide,.half,.full,.panel:nth-last-child(2)){grid-column:1/-1}
+.board :is(.wide,.full){grid-column:1/-1}
+.board .panel:is(:has(#hours),:has(#top),:has(#pending)){grid-column:1/-1}
 .board{grid-auto-flow:dense}
 }
 @media(max-width:700px){

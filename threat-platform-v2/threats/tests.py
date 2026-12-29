@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -1066,3 +1067,67 @@ class ImportTests(TestCase):
         self.assertEqual(User.objects.count(), 2)
         self.assertEqual(sorted(Event.objects.values_list('kind', 'verdict')), [
             ('domain_check', 'caution'), ('domain_check', 'malicious'), ('login_failed', '')])
+
+
+class DesignTests(SimpleTestCase):
+    """The colours live in one file, and every pair of text and background in use can be read (WCAG 2.2 AA)."""
+
+    folder = Path(__file__).parent / 'static/threats'
+
+    def colours(self, theme):
+        sheet = (self.folder / 'tokens.css').read_text()
+        found = {}
+        for block in re.findall(r':root\{(.*?)\n\}', sheet, re.S)[:1] + (re.findall(r':root\[data-theme=light\]\{(.*?)\n\}', sheet, re.S) if theme == 'light' else []):
+            found.update(re.findall(r'--([\w-]+):([^;]+);', block))
+        def colour(name):
+            value = found[name]
+            return colour(value[6:-1]) if value.startswith('var(--') else value
+        return colour
+
+    @staticmethod
+    def over(front, back):
+        """A see-through colour as it looks on another one."""
+        def parts(value):
+            value = value.lstrip('#')
+            value = ''.join(c * 2 for c in value) if len(value) in (3, 4) else value
+            return [int(value[i:i + 2], 16) for i in range(0, len(value), 2)]
+        front, back = parts(front), parts(back)
+        share = front[3] / 255 if len(front) == 4 else 1
+        return '#' + ''.join(f'{round(f * share + b * (1 - share)):02x}' for f, b in zip(front, back))
+
+    @classmethod
+    def contrast(cls, one, two):
+        def light(value):
+            parts = [int(cls.over(value, '#000')[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+            red, green, blue = (p / 12.92 if p <= .04045 else ((p + .055) / 1.055) ** 2.4 for p in parts)
+            return .2126 * red + .7152 * green + .0722 * blue
+        high, low = sorted((light(one), light(two)), reverse=True)
+        return (high + .05) / (low + .05)
+
+    def test_text_is_readable(self):
+        page, card = ('bg', 'canvas', 'inset'), ('surface', 'surface-2', 'surface-3', 'inset')
+        pairs = [(text, back) for text in ('text', 'text-2', 'text-3', 'accent') for back in page]
+        pairs += [(text, back) for text in ('text', 'text-2-raised', 'accent-raised') for back in card]
+        pairs += [('text-3-raised', 'surface'), ('text-3-raised', 'inset'), ('code-text', 'code')]
+        pairs += [('on-button', back) for back in ('button', 'button-hover', 'button-pressed')]
+        pairs += [('on-danger', back) for back in ('danger', 'danger-hover')]
+        pairs += [(text, back) for text in ('side-text', 'side-dim', 'side-strong') for back in ('side', 'side-hover')]
+        for theme in ('dark', 'light'):
+            colour = self.colours(theme)
+            for text, back in pairs:
+                with self.subTest(theme=theme, text=text, back=back):
+                    self.assertGreaterEqual(self.contrast(colour(text), colour(back)), 4.5)
+            for name in ('critical', 'high', 'medium', 'low', 'good'):  # Badges, on a card and on a card row under the pointer
+                for back in ('surface', 'surface-2'):
+                    with self.subTest(theme=theme, badge=name, back=back):
+                        badge = self.over(colour(f'{name}-wash'), colour(back))
+                        self.assertGreaterEqual(self.contrast(colour(f'{name}-text'), badge), 4.5)
+            for name in ('chart', 'chart-malicious'):  # Marks need 3 to 1
+                with self.subTest(theme=theme, mark=name):
+                    self.assertGreaterEqual(self.contrast(colour(name), colour('inset')), 3)
+
+    def test_colours_are_only_in_the_token_file(self):
+        for file in [*self.folder.glob('*.css'), *self.folder.glob('*.js')]:
+            if file.name != 'tokens.css':
+                found = re.findall(r'(?<![\w&-])#(?!0000\b)[0-9a-f]{3,8}\b|rgba?\(\s*\d', file.read_text(), re.I)
+                self.assertEqual(found, [], file.name)

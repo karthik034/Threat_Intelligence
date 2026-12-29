@@ -32,7 +32,7 @@ fieldset+footer{border-top:0!important}
 .filters :is(input,select){margin-top:4px!important}
 .filters .field:first-of-type{flex:2 1 220px}
 .add .field:first-of-type{flex-grow:2;flex-basis:230px}
-.add .tick{flex:0 1 180px}
+.add .tick{flex:0 1 220px}
 .bar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:0 20px;border-bottom:1px solid var(--line)}
 .bar .find{margin:10px 0}
 .bar .grow{flex:1}
@@ -42,9 +42,12 @@ fieldset+footer{border-top:0!important}
 .picker{display:grid;gap:2px;width:190px}
 .picker .field{margin:0;padding:6px 10px}
 .tabs{display:flex;gap:22px;align-self:flex-end;margin-right:auto;overflow-x:auto;scrollbar-width:none}
-.tabs a{padding:17px 0 14px;border-bottom:2px solid transparent;color:var(--text-2);font-weight:500;white-space:nowrap;transition:color var(--t-hover),border-color var(--t-hover)}
-.tabs a:hover{color:var(--text);border-color:var(--line-strong);text-decoration:none}
-.tabs a[aria-current]{border-color:var(--accent);color:var(--text)}
+.tabs a{position:relative;padding:17px 0 16px;color:var(--text-2);font-weight:500;white-space:nowrap;transition:color var(--t-hover) var(--ease)}
+.tabs a:hover{color:var(--text);text-decoration:none}
+.tabs a::after{content:"";position:absolute;inset:auto 0 0;height:2px;background:var(--field);transform:scaleX(0);transition:transform var(--t-component) var(--ease)}
+.tabs a:hover::after{transform:none}
+.tabs a[aria-current]{color:var(--text)}
+.tabs a[aria-current]::after{background:var(--ember-gradient);transform:none;view-transition-name:tab-mark}
 details>summary{cursor:pointer}
 .more>summary{color:var(--accent);font-weight:500}
 
@@ -55,8 +58,14 @@ table{width:100%;border-collapse:separate;border-spacing:0;font-variant-numeric:
 th,td{padding:var(--row,11px) 12px;text-align:left;vertical-align:middle;border-bottom:1px solid var(--line)}
 :is(th,td):first-child{padding-left:20px}
 :is(th,td):last-child{padding-right:20px}
-thead th{position:sticky;top:0;z-index:2;padding-block:9px;background:var(--surface-2);color:var(--text-2);font-size:var(--size-s);font-weight:500;white-space:nowrap}
-tbody tr{transition:background-color var(--t-hover)}
+thead th{position:sticky;top:0;z-index:2;padding-block:9px;background:var(--inset);color:var(--text-2);font-size:var(--size-s);font-weight:500;white-space:nowrap}
+/* A dark heading at the very top of a card follows its corners. */
+.panel>.scroll:first-child{border-radius:var(--r-l) var(--r-l) 0 0}
+.panel>.scroll:only-child{border-radius:var(--r-l)}
+tbody tr{transition:background-color var(--t-hover) var(--ease)}
+tr[data-open]>td:first-child{position:relative}
+tr[data-open]>td:first-child::before{content:"";position:absolute;inset:0 auto 0 0;width:2px;background:linear-gradient(var(--ember-from),var(--ember-to));transform:scaleY(0);transition:transform var(--t-hover) var(--ease)}
+tr[data-open]:is(:hover,:focus-within)>td:first-child::before{transform:none}
 tbody tr:last-child>td{border-bottom:0}
 tbody tr:hover{background:var(--surface-2)}
 tr[data-open]{cursor:pointer}
@@ -129,7 +138,7 @@ tbody tr:hover td.end{background:var(--surface-2)}
 .result:has(.verdict.caution){--tone:var(--medium)}
 .result:has(.verdict.low){--tone:var(--low)}
 .result:has(.verdict.safe){--tone:var(--good)}
-.verdict{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,400px);gap:20px 48px;align-items:center;padding:24px;border-bottom:1px solid var(--line);background:linear-gradient(100deg,color-mix(in srgb,var(--tone,var(--info)) 11%,transparent),transparent 58%)}
+.verdict{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,400px);gap:20px 48px;align-items:center;padding:24px;border-bottom:1px solid var(--line);background:linear-gradient(100deg,color-mix(in srgb,var(--tone,var(--neutral)) 14%,transparent),transparent 58%)}
 .verdict h2{margin:12px 0 6px;font:500 1.3125rem/1.35 var(--mono);letter-spacing:-.02em;overflow-wrap:anywhere}
 .verdict h2 .tool{display:inline-grid;vertical-align:middle;width:32px;min-height:32px}
 .verdict p{margin:0;color:var(--text-2)}
@@ -140,11 +149,11 @@ tbody tr:hover td.end{background:var(--surface-2)}
 .score>small{display:inline;margin-left:3px}
 .scale{display:block;width:100%;height:auto;margin-top:8px;overflow:visible}
 .scale .track{fill:var(--chart-rail)}
-.scale .reach{fill:var(--tone,var(--info))}
+.scale .reach{fill:var(--tone,var(--neutral))}
 .scale .ticks{stroke:var(--field);stroke-width:1}
 .scale .pin{fill:var(--text)}
 .scale text{fill:var(--text-2);font:500 11px var(--sans)}
-.first .scale .reach{transform-origin:left;animation:reach var(--t-chart) var(--ease) backwards}
+.first .scale .reach{transform-origin:left;animation:reach var(--t-chart) var(--ease-out) backwards}
 .first .scale .pin{animation:fade var(--t-component) .4s backwards}
 @keyframes reach{from{transform:scaleX(0)}}
 .working .scale .pin{opacity:.5}
@@ -163,7 +172,7 @@ tbody tr:hover td.end{background:var(--surface-2)}
 :is(.cards .facts,.wide-facts) dd>span+span{margin-top:3px}
 .cards .panel>footer{padding-block:8px;font-size:var(--size-xs)}
 .bones{display:grid;gap:14px}
-.bones i{position:relative;display:block;height:12px;overflow:hidden;border-radius:4px;background:var(--surface-3)}
+.bones i{position:relative;display:block;height:12px;overflow:hidden;border-radius:4px;background:var(--inset)}
 .bones i::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#0000,color-mix(in srgb,var(--text) 7%,transparent),#0000);transform:translateX(-100%);animation:shimmer 1.4s infinite}
 .bones i:nth-child(2){width:78%}
 .bones i:nth-child(3){width:88%}
@@ -178,28 +187,27 @@ tbody tr:hover td.end{background:var(--surface-2)}
 p.failed{color:var(--medium-text)}
 
 /* Relationship graph */
-.graph{position:relative;padding:14px 20px 18px;overflow-x:auto}
+.graph{position:relative;padding:14px 20px 18px;overflow-x:auto;background:var(--inset);box-shadow:var(--sunk);border-radius:0 0 var(--r-l) var(--r-l)}
 .graph svg.map{display:block;width:100%;height:auto}
 .graph .wire{fill:none;stroke:var(--line-strong);stroke-width:1.5;transition:stroke var(--t-hover),opacity var(--t-hover)}
-.graph .node rect{fill:var(--surface-2);stroke:var(--line-strong);transition:stroke var(--t-hover),fill var(--t-hover)}
+.graph .node rect{fill:var(--surface);stroke:var(--line-strong);transition:stroke var(--t-hover),fill var(--t-hover)}
 .graph .node text{fill:var(--text);font:500 12px var(--mono)}
 .graph .node.plain text{font-family:var(--sans)}
 .graph .node use{color:var(--text-2);stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 .graph .title{fill:var(--text-2);font:500 12px var(--sans)}
-.graph .centre rect{fill:color-mix(in srgb,var(--tone,var(--accent)) 16%,var(--surface));stroke:var(--tone,var(--accent));stroke-width:1.5}
+.graph .centre rect{fill:color-mix(in srgb,var(--tone,var(--accent)) 16%,var(--surface));stroke:var(--tone,var(--chart));stroke-width:1.5}
 .graph .node{transition:opacity var(--t-hover)}
 .graph a.node{cursor:pointer}
-.graph a.node:hover rect,.graph a.node:focus-visible rect{stroke:var(--accent);fill:var(--surface-3)}
+.graph a.node:hover rect,.graph a.node:focus-visible rect{stroke:var(--chart);fill:var(--surface-3)}
 .graph a.node:focus-visible{outline:none}
 .graph.tracing :is(.node,.wire):not(.on){opacity:.28}
-.graph.tracing .wire.on{stroke:var(--accent)}
-.graph.drawn .wire{stroke-dasharray:1;animation:draw var(--t-chart) var(--ease) backwards}
-.graph.drawn .node{animation:fade var(--t-chart) var(--ease) backwards}
+.graph.tracing .wire.on{stroke:var(--chart)}
+.graph.drawn .wire{stroke-dasharray:1;animation:draw var(--t-chart) var(--ease-out) backwards}
+.graph.drawn .node{animation:fade var(--t-chart) var(--ease-out) backwards}
 @keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
 
 /* Investigation */
-.indicator{display:flex;gap:10px;align-items:center;padding:8px 8px 8px 14px;border:1px solid var(--line-strong);border-radius:var(--r-m);background:var(--bg);font-family:var(--mono);overflow-wrap:anywhere}
-[data-theme=light] .indicator{background:var(--surface-2)}
+.indicator{display:flex;gap:10px;align-items:center;padding:8px 8px 8px 14px;border:1px solid var(--line-strong);border-radius:var(--r-m);background:var(--inset);box-shadow:var(--sunk);font-family:var(--mono);overflow-wrap:anywhere}
 .indicator>span{flex:1}
 .indicator .tool{width:32px;min-height:32px}
 .story{max-width:80ch;overflow-wrap:anywhere}
@@ -228,11 +236,11 @@ p.failed{color:var(--medium-text)}
 /* API and guide */
 .code{position:relative}
 .code button{position:absolute;top:8px;right:8px}
-pre{margin:0;overflow-x:auto;padding:16px 18px;border:1px solid var(--side-line);border-radius:var(--r-m);background:#0a101c;color:#dbe4f0;line-height:1.7}
+pre{margin:0;overflow-x:auto;padding:16px 18px;border:1px solid var(--code-line);border-radius:var(--r-m);background:var(--code);color:var(--code-text);line-height:1.7}
 pre code{overflow-wrap:normal}
 .body+table,.body+.scroll{border-top:1px solid var(--line)}
 .copy{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-.copy code{flex:1 1 300px;padding:9px 12px;border:1px solid var(--line-strong);border-radius:var(--r-m);background:var(--bg)}
+.copy code{flex:1 1 300px;padding:9px 12px;border:1px solid var(--line-strong);border-radius:var(--r-m);background:var(--inset)}
 .guide ol{margin:0;padding-left:20px}
 .guide ol li{margin-bottom:8px;padding-left:4px}
 .guide ol li:last-child{margin:0}
@@ -242,7 +250,7 @@ pre code{overflow-wrap:normal}
 .toc{position:sticky;top:calc(var(--top-height) + 20px)}
 .toc a{display:block;padding:6px 0 6px 14px;border-left:2px solid var(--line-strong);color:var(--text-2);transition:color var(--t-hover),border-color var(--t-hover)}
 .toc a:hover{color:var(--text);text-decoration:none}
-.toc a[aria-current]{border-color:var(--accent);color:var(--text)}
+.toc a[aria-current]{border-color:var(--chart);color:var(--text)}
 
 @media(max-width:1200px){.split{grid-template-columns:minmax(0,1fr) 300px}}
 @media(max-width:1000px){
@@ -253,6 +261,7 @@ pre code{overflow-wrap:normal}
 }
 @media(max-width:1260px){
 td.date{white-space:normal}
+.clip td.date{white-space:nowrap}
 :is(th,td){padding-inline:9px}
 td.value,[data-columns=log] td.value{min-width:170px}
 [data-columns=log] td[data-label=Source]{min-width:0}
@@ -319,5 +328,5 @@ input:not([type=checkbox]),select,textarea{font-size:1rem!important}
 @media print{
 .side,.top,.filters,.bar,.actions,.pages,.toasts,.console,.tool{display:none!important}
 .shell{display:block}
-:root{--bg:#fff;--surface:#fff;--text:#000;--text-2:#333}
+:root{--canvas:white;--bg:white;--surface:white;--inset:white;--ambient:none;--text:black;--text-2:black;--text-2-raised:black;--accent:black;--accent-raised:black}
 }

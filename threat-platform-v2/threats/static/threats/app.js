@@ -23,7 +23,15 @@
     return node;
   }
   const icon = (name) => svg('svg', { class: 'icon', 'aria-hidden': 'true', focusable: 'false' }, svg('use', { href: `#i-${name}` }));
-  window.ui = { $, $$, el, svg, icon };
+  /* Moves the marker of a set of choices behind the one that is chosen. */
+  function slide(group) {
+    const chosen = group && $('[aria-pressed=true]', group);
+    if (!chosen) return;
+    group.style.setProperty('--from', `${chosen.offsetLeft}px`);
+    group.style.setProperty('--wide', `${chosen.offsetWidth}px`);
+    requestAnimationFrame(() => requestAnimationFrame(() => group.classList.add('ready')));
+  }
+  window.ui = { $, $$, el, svg, icon, slide };
 
   /* Menu */
   function startMenu() {
@@ -54,7 +62,14 @@
       $('span', fold).textContent = folded ? 'Expand menu' : 'Collapse menu';
     };
     fold.addEventListener('click', () => {
+      // The page takes its new width at once and slides into place. Resizing it step by step would lay out every table and chart on every frame.
+      const work = $('#work'), from = work.getBoundingClientRect().left;
       root.dataset.side = root.dataset.side === 'folded' ? '' : 'folded';
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const css = getComputedStyle(root);
+        work.animate([{ transform: `translateX(${from - work.getBoundingClientRect().left}px)` }, { transform: 'none' }],
+          { duration: parseFloat(css.getPropertyValue('--t-component')), easing: css.getPropertyValue('--ease') });
+      }
       save('side', root.dataset.side);
       show();
     });

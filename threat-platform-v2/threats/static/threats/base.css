@@ -2,7 +2,7 @@
 *,::before,::after{box-sizing:border-box}
 *{min-width:0}
 [hidden]{display:none!important}
-html{scroll-padding-top:calc(var(--top-height) + 20px);scrollbar-color:var(--line-strong) transparent}
+html{background:var(--canvas);scroll-padding-top:calc(var(--top-height) + 20px);scrollbar-color:var(--line-strong) transparent}
 body{margin:0;font:var(--size-m)/1.55 var(--sans);font-feature-settings:"cv11","ss03";color:var(--text);background:var(--bg);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 h1,h2,h3{margin:0;text-wrap:balance}
 h1{font-size:var(--size-2xl);font-weight:640;line-height:1.25;letter-spacing:-.021em;overflow-wrap:anywhere}
@@ -16,7 +16,7 @@ small{display:block;font-size:var(--size-s);color:var(--text-2)}
 strong,b{font-weight:600}
 code,.mono,pre{font-family:var(--mono);font-size:.92em;font-feature-settings:"calt" 0}
 code,.mono{overflow-wrap:anywhere}
-kbd{display:inline-grid;place-items:center;min-width:20px;padding:0 5px;border:1px solid var(--line-strong);border-radius:var(--r-s);background:var(--surface-3);color:var(--text-2);font:500 .6875rem/1.7 var(--sans)}
+kbd{display:inline-grid;place-items:center;min-width:20px;padding:0 5px;border:1px solid var(--line-strong);border-radius:var(--r-s);background:var(--inset);color:var(--text-2);font:500 .6875rem/1.7 var(--sans)}
 ::selection{background:var(--accent-line)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 main:focus{outline:none}
@@ -31,20 +31,22 @@ main:focus{outline:none}
 .value{overflow-wrap:anywhere}
 
 /* Buttons */
-button,.button{position:relative;display:inline-flex;gap:var(--s2);justify-content:center;align-items:center;min-height:var(--control);padding:7px 16px;border:1px solid transparent;border-radius:var(--r-m);background:var(--button);color:var(--on-button);font:inherit;font-weight:600;line-height:1.3;white-space:nowrap;cursor:pointer;transition:background-color var(--t-hover),border-color var(--t-hover),color var(--t-hover),transform var(--t-instant)}
+button,.button{position:relative;display:inline-flex;gap:var(--s2);justify-content:center;align-items:center;min-height:var(--control);padding:7px 16px;border:1px solid transparent;border-radius:var(--r-m);background:var(--button);color:var(--on-button);font:inherit;font-weight:600;line-height:1.3;white-space:nowrap;cursor:pointer;transition:background-color var(--t-hover) var(--ease),border-color var(--t-hover) var(--ease),box-shadow var(--t-hover) var(--ease),color var(--t-hover) var(--ease),transform var(--t-instant) var(--ease)}
 button:hover,.button:hover{background:var(--button-hover);text-decoration:none}
-button:active,.button:active{transform:translateY(1px) scale(.985)}
+:is(button,.button):focus-visible{box-shadow:var(--accent-glow)}
+button:active,.button:active{background:var(--button-pressed);transform:scale(.975)}
 button[disabled]{cursor:progress;opacity:.75;transform:none}
 .second{background:var(--surface-2);border-color:var(--line-strong);color:var(--text);font-weight:500}
 .second:hover{background:var(--surface-3);border-color:var(--field)}
+.second:active{background:var(--surface)}
 .quiet{padding-inline:10px;background:none;color:var(--accent);font-weight:500}
-.quiet:hover{background:var(--accent-wash)}
+.quiet:is(:hover,:active){background:var(--accent-wash)}
 .danger{color:var(--critical-text)}
-.danger:hover{background:var(--critical-wash)}
-dialog button.danger{background:#dc2626;color:#fff}
-dialog button.danger:hover{background:#b91c1c}
+.danger:is(:hover,:active){background:var(--critical-wash)}
+dialog button.danger{background:var(--danger);color:var(--on-danger)}
+dialog button.danger:is(:hover,:active){background:var(--danger-hover)}
 .tool{flex:none;width:var(--control);padding:0;background:none;border-color:transparent;color:var(--text-2);font-weight:500}
-.tool:hover,details[open]>.tool{background:var(--surface-3);color:var(--text)}
+.tool:is(:hover,:active),details[open]>.tool{background:var(--surface-3);color:var(--text)}
 .small{min-height:30px;padding:3px 10px;font-size:var(--size-s)}
 .done .icon{color:var(--good-text);animation:pop var(--t-component) var(--ease)}
 .spin{width:15px;height:15px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:turn .7s linear infinite}
@@ -55,8 +57,8 @@ dialog button.danger:hover{background:#b91c1c}
 label,legend{display:block;padding:0;font-weight:500}
 .field .muted{font-size:var(--size-s)}
 .optional{font-weight:400;color:var(--text-3);font-size:var(--size-s)}
-input:not([type=checkbox],[type=hidden]),select,textarea{width:100%;min-height:var(--control);margin-top:6px;padding:7px 12px;border:1px solid var(--field);border-radius:var(--r-m);font:inherit;color:inherit;background:var(--bg);transition:border-color var(--t-hover),box-shadow var(--t-hover)}
-[data-theme=light] :is(input:not([type=checkbox]),select,textarea){background:var(--surface)}
+input:not([type=checkbox],[type=hidden]),select,textarea{width:100%;min-height:var(--control);margin-top:6px;padding:7px 12px;border:1px solid var(--field);border-radius:var(--r-m);font:inherit;color:inherit;background:var(--inset);box-shadow:var(--sunk);transition:border-color var(--t-hover),box-shadow var(--t-hover)}
+[data-theme=light] :is(input:not([type=checkbox]),select,textarea){background-color:var(--surface)}
 input[type=date]{height:var(--control);font-variant-numeric:tabular-nums}
 input[type=date]::-webkit-calendar-picker-indicator{opacity:.65;cursor:pointer}
 textarea{min-height:96px;resize:vertical}
@@ -65,11 +67,16 @@ input:hover,select:hover,textarea:hover{border-color:var(--text-2)}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),0 0 0 4px var(--accent-wash)}
 ::placeholder{color:var(--text-3);opacity:1}
 .wrong :is(input,select,textarea),[aria-invalid=true]{border-color:var(--critical)!important}
-input[type=checkbox]{appearance:none;display:block;position:relative;flex:none;width:17px;height:17px;margin:0;border:1.5px solid var(--field);border-radius:4px;background:var(--bg);cursor:pointer;transition:background-color var(--t-instant),border-color var(--t-instant)}
+:is(.wrong :is(input,select,textarea),[aria-invalid=true]):focus{box-shadow:0 0 0 1px var(--critical),0 0 0 4px var(--critical-wash)}
+input[type=checkbox]{appearance:none;display:block;position:relative;flex:none;width:17px;height:17px;margin:0;border:1.5px solid var(--field);border-radius:4px;background:var(--inset);cursor:pointer;transition:background-color var(--t-instant),border-color var(--t-instant)}
 input[type=checkbox]:hover{border-color:var(--accent)}
 input[type=checkbox]:is(:checked,:indeterminate){border-color:var(--button);background:var(--button)}
 input[type=checkbox]:checked::after{content:"";position:absolute;left:4.5px;top:1px;width:5px;height:9px;border:solid var(--on-button);border-width:0 2px 2px 0;rotate:42deg}
 input[type=checkbox]:indeterminate::after{content:"";position:absolute;inset:6px 3px auto;height:2px;background:var(--on-button)}
+/* Settings that are on or off look like switches. Boxes that pick rows stay boxes. */
+.tick>input[type=checkbox]{width:36px;height:20px;border-radius:10px;transition:background-color var(--t-component) var(--ease),border-color var(--t-component) var(--ease)}
+.tick>input[type=checkbox]::after{content:"";position:absolute;left:2.5px;top:2.5px;width:12px;height:12px;border:0;border-radius:50%;background:var(--field);rotate:none;transition:transform var(--t-component) var(--ease),background-color var(--t-component) var(--ease)}
+.tick>input[type=checkbox]:checked::after{left:2.5px;top:2.5px;width:12px;height:12px;border:0;background:var(--on-button);transform:translateX(16px);rotate:none}
 @media(forced-colors:active){input[type=checkbox]{appearance:auto}}
 .tick{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:center}
 .tick>:not(input,label){grid-column:2}
@@ -94,15 +101,16 @@ input[type=checkbox]:indeterminate::after{content:"";position:absolute;inset:6px
 .severity.high{color:var(--high-text)}
 .severity.medium{color:var(--medium-text)}
 .severity.low{color:var(--low-text)}
-.key{flex:none;display:inline-block;width:9px;height:9px;border-radius:2px;background:var(--info)}
+.key{flex:none;display:inline-block;width:9px;height:9px;border-radius:2px;background:var(--neutral)}
 .key.malicious,.key.critical{background:var(--chart-malicious)}
 .key.suspicious,.key.high{background:var(--chart-suspicious)}
 .key.caution,.key.medium{background:var(--medium)}
+.key.total{background:var(--chart)}
 .key.low{background:var(--low)}
 .key.safe{background:var(--good)}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
-.chips span{padding:2px 9px;border:1px solid var(--line-strong);border-radius:var(--r-s);background:var(--surface-2);font-size:var(--size-s)}
-.meter{--tone:var(--info);display:inline-flex;gap:10px;align-items:center;justify-content:flex-end}
+.chips span{padding:2px 9px;border:1px solid var(--line-strong);border-radius:var(--r-s);background:var(--inset);font-size:var(--size-s)}
+.meter{--tone:var(--neutral);display:inline-flex;gap:10px;align-items:center;justify-content:flex-end}
 .meter b{min-width:2.2ch;font-family:var(--mono);font-weight:600;text-align:right}
 .meter svg{width:44px;height:4px;border-radius:2px}
 .meter rect{fill:var(--tone)}
@@ -123,18 +131,27 @@ input[type=checkbox]:indeterminate::after{content:"";position:absolute;inset:6px
 @keyframes shimmer{to{transform:translateX(100%)}}
 @keyframes beat{0%{box-shadow:0 0 0 0 var(--good)}to{box-shadow:0 0 0 7px #0000}}
 @keyframes flash{from{background-color:var(--accent-wash)}}
-.arrive{animation:rise var(--t-component) var(--ease) backwards}
+.arrive{animation:rise var(--t-component) var(--ease-out) backwards}
 @view-transition{navigation:auto}
 ::view-transition-old(root){animation:fade-out 110ms var(--ease-in) both}
-::view-transition-new(root){animation:fade var(--t-page) var(--ease) both}
+::view-transition-new(root){animation:page var(--t-page) var(--ease-out) both}
+@keyframes page{from{opacity:0;transform:translateY(6px)}}
 ::view-transition-group(side),::view-transition-group(top){animation:none}
 ::view-transition-old(side),::view-transition-old(top){display:none}
 ::view-transition-new(side),::view-transition-new(top){animation:none}
 ::view-transition-group(nav-mark){z-index:3;animation-duration:var(--t-page);animation-timing-function:var(--ease)}
+::view-transition-group(tab-mark){z-index:3;animation-duration:var(--t-component);animation-timing-function:var(--ease)}
+/* Sections that fold open slide to their full height where the browser can do it. */
+:root{interpolate-size:allow-keywords}
+details:not(.pop)::details-content{height:0;opacity:0;overflow:clip;transition:height var(--t-component) var(--ease),opacity var(--t-component) var(--ease),content-visibility var(--t-component) allow-discrete}
+details[open]:not(.pop)::details-content{height:auto;opacity:1}
 @media(prefers-reduced-motion:reduce){
 @view-transition{navigation:none}
 *,::before,::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
 }
+
+/* Cards, menus and messages are lighter than the page, so quiet text and links step up a shade on them. */
+:is(.panel,dialog,.drop,.toast,.hint,.tip,.button.search){--text-2:var(--text-2-raised);--text-3:var(--text-3-raised);--accent:var(--accent-raised)}
 
 /* Links inside sentences are underlined, so they do not depend on colour. */
 p>a:not(.button),.guide li>a,.guide td a{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}

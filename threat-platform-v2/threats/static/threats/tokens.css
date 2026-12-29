@@ -4,63 +4,77 @@
 
 :root{
 color-scheme:dark;
-/* Surfaces, from the back to the front */
---bg:#070b14;--surface:#0d1422;--surface-2:#111b2e;--surface-3:#172338;
---line:#1b273b;--line-strong:#263650;--field:#5b6f8f;
-/* Text */
---text:#f1f5f9;--text-2:#94a3b8;--text-3:#8393ab;
-/* Brand */
---accent:#38bdf8;--accent-2:#a5b4fc;--accent-wash:#38bdf81a;--accent-line:#38bdf859;
---button:#38bdf8;--button-hover:#7dd3fc;--on-button:#04121f;
+/* Midnight Graphite: surfaces, from the back to the front. */
+--canvas:#101827;--bg:#202735;--surface:#343d4d;--surface-2:#3b4556;--surface-3:#414d60;
+--inset:#141c2a;--inset-2:#1b2433;
+--line:#465163;--line-strong:#5a6779;--field:#778396;
+/* Text. The raised set is a little lighter, because cards are lighter than the page. */
+--text:#e5e9f0;--text-2:#a1aab9;--text-3:#8f9bae;--text-2-raised:#bcc5d2;--text-3-raised:#aeb8c7;
+/* Ember Orange */
+--ember:#ff801c;--ember-hover:#ff963d;--ember-pressed:#e66a0d;--ember-soft:#ffb36b;
+--ember-from:#ff851b;--ember-to:#db212c;--ember-gradient:linear-gradient(90deg,var(--ember-from),var(--ember-to));
+--accent:var(--ember);--accent-raised:var(--ember-soft);--accent-wash:#ff801c17;--accent-line:#ff801c66;--accent-glow:0 0 0 1px #ff801c40,0 6px 18px -8px #ff801c73;
+--button:var(--ember);--button-hover:var(--ember-hover);--button-pressed:var(--ember-pressed);--on-button:#1a0f05;
+--danger:#db212c;--danger-hover:#b91824;--on-danger:#fff;
 /* Severity. The plain colour is for marks, -text for words, -wash for backgrounds. */
---critical:#ef4444;--critical-text:#fca5a5;--critical-wash:#ef444424;--critical-line:#ef444452;
---high:#f97316;--high-text:#fdba74;--high-wash:#f9731621;--high-line:#f973164d;
---medium:#f59e0b;--medium-text:#fcd34d;--medium-wash:#f59e0b1f;--medium-line:#f59e0b47;
---low:#60a5fa;--low-text:#93c5fd;--low-wash:#60a5fa21;--low-line:#60a5fa47;
---good:#22c55e;--good-text:#86efac;--good-wash:#22c55e1f;--good-line:#22c55e47;
---info:#8393ab;--info-wash:#94a3b81a;
+--critical:#ef4444;--critical-text:#ffb0b0;--critical-wash:#ef444429;--critical-line:#ef444480;
+--high:#f97316;--high-text:#ffbd86;--high-wash:#f9731626;--high-line:#f9731673;
+--medium:#f5b942;--medium-text:#fbd07c;--medium-wash:#f5b94221;--medium-line:#f5b94266;
+--low:#397ed1;--low-text:#a5cbf7;--low-wash:#397ed138;--low-line:#397ed199;
+--good:#1bc79a;--good-text:#74e6c6;--good-wash:#1bc79a21;--good-line:#1bc79a61;
+--info:#60a5fa;--info-wash:#a1aab91f;--neutral:#8f9bae;--purple:#9333ea;--purple-mark:#b07cf5;
 /* Charts. Suspicious is lighter here than in badges, so it stays apart from malicious without colour vision. */
---chart-malicious:#e5484d;--chart-suspicious:#fdba74;--chart:#38bdf8;--chart-rail:#1b273b;
---heat:56 189 248;
-/* The menu keeps its midnight colour in both themes. */
---side:#0a101c;--side-line:#1a2538;--side-text:#b4c0d1;--side-dim:#8393ab;--side-hover:#141e30;
---shade:#02040ab8;--shadow:0 18px 50px -12px #000c,0 4px 14px #0006;--sheen:inset 0 1px 0 #ffffff08;
+--chart-malicious:var(--critical);--chart-suspicious:#fda053;--chart:var(--ember);--chart-support:var(--info);--chart-rail:var(--inset);--chart-grid:#2c3749;
+--heat-0:#222c3c;--heat-1:#5a3a28;--heat-2:#934f22;--heat-3:#cb671f;--heat-4:#ff801c;
+/* The menu, code and sign-in panels keep their graphite in both themes. */
+--side:#192230;--side-line:#2b3648;--side-text:#c3cbd8;--side-strong:#f1f4f8;--side-dim:#8f9bae;--side-hover:#263143;--side-active:linear-gradient(90deg,#ff801c33,#ff801c0d);
+--code:#141c2a;--code-text:#dbe1ea;--code-line:#465163;
+/* Light and depth */
+--ambient:radial-gradient(58rem 30rem at 88% -8rem,#ff801c0f,#0000 70%),radial-gradient(70rem 40rem at 8% -12rem,#4a5a7540,#0000 70%);
+--ambient-side:radial-gradient(20rem 16rem at 0 0,#ff801c12,#0000 70%);
+--ambient-gate:radial-gradient(46rem 34rem at 88% 104%,#ff801c26,#0000 68%),radial-gradient(40rem 30rem at 100% 100%,#db212c1f,#0000 62%),radial-gradient(60rem 40rem at 0 0,#343d4d99,#0000 70%);
+--sheen:inset 0 1px 0 #ffffff0d,0 1px 2px #0a101b40,0 10px 24px -18px #0a101b99;
+--lift:inset 0 1px 0 #ffffff12,0 2px 4px #0a101b40,0 16px 30px -18px #0a101bcc;
+--sunk:inset 0 1px 3px #0a101b80;
+--shadow:0 24px 56px -16px #0a101bcc,0 6px 18px -4px #0a101b73;--shade:#0b111cc2;
 
 /* Type */
 --sans:Inter,"Segoe UI",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
 --size-xs:.75rem;--size-s:.8125rem;--size-m:.875rem;--size-l:1rem;--size-xl:1.25rem;--size-2xl:1.5rem;--size-3xl:2rem;
-/* Space */
+/* Space, in steps of 4 */
 --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:20px;--s6:24px;--s7:32px;--s8:48px;
 --gap:20px;--edge:clamp(16px,2.2vw,32px);
 /* Shape */
---r-s:5px;--r-m:8px;--r-l:12px;
+--r-s:6px;--r-m:9px;--r-l:13px;
 /* Layout */
 --side-width:252px;--top-height:60px;--control:38px;
-/* Motion */
---t-instant:100ms;--t-hover:150ms;--t-component:220ms;--t-overlay:240ms;--t-page:260ms;--t-chart:560ms;
---ease:cubic-bezier(.2,.8,.2,1);--ease-in:cubic-bezier(.4,0,1,1);
+/* Motion. Standard for changes in place, out for things that arrive, in for things that leave. */
+--t-instant:100ms;--t-hover:150ms;--t-component:220ms;--t-overlay:260ms;--t-page:300ms;--t-chart:600ms;
+--ease:cubic-bezier(.2,0,0,1);--ease-out:cubic-bezier(.16,1,.3,1);--ease-in:cubic-bezier(.4,0,1,1);
 }
 
 :root[data-theme=light]{
 color-scheme:light;
---bg:#f1f4f9;--surface:#fff;--surface-2:#f7f9fc;--surface-3:#edf1f7;
---line:#e1e7f0;--line-strong:#ccd6e4;--field:#7a8aa3;
---text:#0b1526;--text-2:#475872;--text-3:#566780;
---accent:#0369a1;--accent-2:#4338ca;--accent-wash:#0284c717;--accent-line:#0284c766;
---button:#0369a1;--button-hover:#075985;--on-button:#fff;
---critical:#dc2626;--critical-text:#b91c1c;--critical-wash:#dc262617;--critical-line:#dc262640;
---high:#ea580c;--high-text:#b23a0b;--high-wash:#ea580c1a;--high-line:#ea580c40;
---medium:#c77700;--medium-text:#8a4b06;--medium-wash:#d977061f;--medium-line:#d9770647;
---low:#2563eb;--low-text:#1d4ed8;--low-wash:#2563eb17;--low-line:#2563eb38;
---good:#15803d;--good-text:#166534;--good-wash:#16a34a1a;--good-line:#16a34a40;
---info:#566780;--info-wash:#4758721a;
---chart-malicious:#b91c1c;--chart-suspicious:#f08a24;--chart:#0284c7;--chart-rail:#e1e7f0;
---heat:2 132 199;
---shade:#0b152680;--shadow:0 18px 50px -14px #0b152640,0 4px 14px #0b152614;--sheen:0 1px 2px #0b15260a;
+--canvas:#dfe4ec;--bg:#eef1f6;--surface:#fff;--surface-2:#f5f7fa;--surface-3:#e9edf3;
+--inset:#f3f5f9;--inset-2:#eaeef4;
+--line:#dbe1ea;--line-strong:#bfc9d6;--field:#778396;
+--text:#192230;--text-2:#4b586c;--text-3:#566377;--text-2-raised:#4b586c;--text-3-raised:#566377;
+--accent:#a8430a;--accent-raised:#a8430a;--accent-wash:#ff801c1c;--accent-line:#c2510a80;--accent-glow:0 0 0 1px #c2510a33,0 6px 18px -8px #c2510a66;
+--critical-text:#b3151f;--critical-wash:#ef444417;--critical-line:#ef444459;
+--high-text:#a33d06;--high-wash:#f973161a;--high-line:#f9731659;
+--medium-text:#7d4e00;--medium-wash:#f5b94229;--medium-line:#d9992080;
+--low-text:#1f5da8;--low-wash:#397ed11a;--low-line:#397ed159;
+--good:#0f9d78;--good-text:#0b6b52;--good-wash:#1bc79a1f;--good-line:#0f9d7866;
+--info:#2f7de0;--info-wash:#4b586c14;--neutral:#566377;--purple-mark:#9333ea;
+--chart-malicious:#db212c;--chart-suspicious:#f08a24;--chart:#de6309;--chart-rail:#e3e8ef;--chart-grid:#dbe1ea;
+--heat-0:#e3e8ef;--heat-1:#ffdcbc;--heat-2:#ffb983;--heat-3:#fb913f;--heat-4:#d95f06;
+--ambient:radial-gradient(58rem 30rem at 88% -8rem,#ff801c14,#0000 70%);
+--sheen:0 1px 2px #1922300d,0 10px 24px -20px #19223040;--lift:0 2px 4px #19223012,0 16px 30px -18px #19223059;--sunk:inset 0 1px 2px #1922300d;
+--shadow:0 24px 56px -18px #19223059,0 6px 18px -4px #1922301f;--shade:#19223080;
 }
 
 :root[data-density=compact]{--row:6px}
 
 /* Large control-room screens: everything grows together. */
 @media(min-width:2200px){html{font-size:112.5%}:root{--gap:24px;--side-width:284px;--control:42px;--top-height:66px}}
-@media(min-width:3200px){html{font-size:150%}:root{--gap:32px;--side-width:380px;--control:56px;--top-height:88px;--r-m:11px;--r-l:16px}}
+@media(min-width:3200px){html{font-size:150%}:root{--gap:32px;--side-width:380px;--control:56px;--top-height:88px;--r-s:9px;--r-m:13px;--r-l:19px}}

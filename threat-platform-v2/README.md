@@ -32,7 +32,7 @@ Settings are in `.env`, which `run.bat` creates. Never share or commit this file
 - Select a column heading to sort. In the activity log you can also choose the columns, and tick rows to copy their indicators.
 - The menu under your name switches between dark and light, and between normal and compact tables. The choice is kept in your browser.
 
-The design lives in `threats/static/threats`. Colours, sizes and timings are set once, in `tokens.css`. There is no build step. The fonts are Inter and JetBrains Mono, both under the SIL Open Font License, which is included next to them.
+The design lives in `threats/static/threats`. Colours, sizes and timings are set once, in `tokens.css`. There is no build step. [DESIGN.md](DESIGN.md) describes the colours, components and motion. The fonts are Inter and JetBrains Mono, both under the SIL Open Font License, which is included next to them.
 
 ## Threat feeds
 
