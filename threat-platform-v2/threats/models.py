@@ -173,8 +173,9 @@ class FeedEntry(models.Model):
     event = models.ForeignKey(FeedEvent, null=True, on_delete=models.CASCADE, related_name='entries')
     indicator_type = models.CharField(max_length=10, choices=IndicatorType.choices)
     value = models.CharField(max_length=2048)
-    # SHA-256 of the value. MySQL can't index a column as long as value.
-    digest = models.CharField(max_length=64, db_index=True)
+    # A number made from the value, because it is much smaller to store and index than the value itself.
+    # Different values can share a number, so always compare the value too.
+    digest = models.BigIntegerField(db_index=True)
 
 
 class ApiKey(models.Model):

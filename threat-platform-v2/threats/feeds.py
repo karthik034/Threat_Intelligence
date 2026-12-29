@@ -10,7 +10,7 @@ from itertools import islice
 
 import requests
 from django.conf import settings
-from django.db import close_old_connections, transaction
+from django.db import DatabaseError, close_old_connections, transaction
 from django.db.models import Q
 from django.utils import timezone
 
@@ -22,7 +22,7 @@ TIMEOUT = 30
 MAX_BYTES = 20 * 1024 * 1024
 MAX_EVENTS = 100          # The newest events kept from each MISP feed.
 MAX_ENTRIES = 20_000      # Per event.
-MAX_LINES = 200_000       # Per text list.
+MAX_LINES = 150_000       # Per text list.
 UPDATE_EVERY = timedelta(hours=24)
 RETRY_AFTER = timedelta(hours=1)
 
@@ -66,7 +66,7 @@ class FeedError(Exception):
 
 
 def digest(value):
-    return hashlib.sha256(value.encode()).hexdigest()
+    return int.from_bytes(hashlib.sha256(value.encode()).digest()[:8], 'big', signed=True)
 
 
 def download(url):
@@ -188,8 +188,9 @@ def update(feed):
     except requests.RequestException:
         error = 'The feed could not be reached.'
     except Exception as problem:  # One broken feed must not stop the others.
-        logger.warning('Feed %s failed: %s', feed.name, type(problem).__name__)
-        error = 'The feed sent something unexpected.'
+        logger.exception('Feed %s failed', feed.name)
+        error = ('The entries could not be saved. The database may be full.' if isinstance(problem, DatabaseError)
+                 else 'The feed sent something unexpected.')
     fields = {'started_at': None, 'error': error, 'attempted_at': timezone.now(),
               'entry_count': FeedEntry.objects.filter(feed=feed).count()}
     if not error:
