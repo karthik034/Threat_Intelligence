@@ -61,4 +61,4 @@
 {{ data|json_script:"dashboard-data" }}
 <div class="tip" id="tip" role="status" hidden></div>
 {% endblock %}
-{% block scripts %}<script src="{% asset 'dashboard.js' %}" defer></script>{% endblock %}
+{% block scripts %}<script src="{% asset 'graph.js' %}" defer></script><script src="{% asset 'dashboard.js' %}" defer></script>{% endblock %}
