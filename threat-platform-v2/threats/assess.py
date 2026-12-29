@@ -111,10 +111,10 @@ def feeds_loaded():
     return bool(Feed.objects.filter(enabled=True).aggregate(total=Sum('entry_count'))['total'])
 
 
-def assess(kind, value, sections):
-    """sections are the finished live details."""
+def assess(kind, value, sections, listed_by=None):
+    """sections are the finished live details. listed_by says which threat source knows the indicator, if any."""
     by_key = {section.key: section for section in sections}
-    warnings, good, unknown = [], [], []
+    warnings, good, unknown = [(100, listed_by)] if listed_by else [], [], []
     for section in sections:
         warnings += section.warnings
         good += section.good
@@ -140,7 +140,9 @@ def assess(kind, value, sections):
         address, feed = next(iter(listed.items()))
         warnings.append((LISTED_ADDRESS, f'It is hosted at {address}, which is listed in {feed}.'))
     loaded = feeds_loaded()
-    if loaded:
+    if listed_by:
+        pass
+    elif loaded:
         good.append('It is not in any of your active threat feeds, reports or lists.')
     else:
         unknown.append('Your threat feeds hold no data yet, so they could not be checked.')
@@ -187,7 +189,9 @@ def assess_file(section, warnings, good, unknown):
 
 def finish(event, sections):
     """Return the assessment, and store it when no threat source had an answer. Safe to repeat."""
-    result = assess(event.indicator_type, event.indicator, sections)
+    known_threat = event.verdict in (Verdict.MALICIOUS, Verdict.SUSPICIOUS) and event.source != SOURCE
+    result = assess(event.indicator_type, event.indicator, sections,
+                    f'{event.source}: {event.detail}' if known_threat else None)
     if event.verdict == Verdict.CAUTION and event.source != SOURCE and not event.imported:
         fields = {'verdict': result.verdict, 'score': result.score, 'source': SOURCE, 'detail': result.summary[:255]}
         changed = Event.objects.filter(pk=event.pk, verdict=Verdict.CAUTION).exclude(source=SOURCE).update(**fields)

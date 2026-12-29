@@ -422,7 +422,9 @@ class AssessmentTests(Base):
     def test_a_known_threat_keeps_its_verdict(self):
         with patch('threats.details.collect', return_value=GOOD_SITE):
             self.client.force_login(self.ravi)
-            self.client.post(reverse('check'), {'indicator': 'bad.example'})
+            page = self.client.post(reverse('check'), {'indicator': 'bad.example'})
+        self.assertContains(page, 'Blocklist: Matches the blocked entry bad.example.')
+        self.assertNotContains(page, 'It is not in any of your active threat feeds')
         event = Event.objects.get()
         self.assertEqual((event.verdict, event.score, event.source), ('malicious', 100, 'Blocklist'))
 
