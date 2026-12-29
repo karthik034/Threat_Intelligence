@@ -1,9 +1,10 @@
-// Automatic checks: what someone types in the address bar or searches for. Sites opened from search results are checked too. Other links are left alone.
+// Automatic checks: what someone types in the address bar or searches for, and links that lead to another site.
 import {api, extract, getKey, request, SERVER, siteOf} from './core.js';
 
 const REMEMBER = 60 * 60 * 1000; // The same thing is looked up again after an hour at the earliest.
 const FOLLOW = 4000; // A site that moves people on to another page this soon after opening keeps its popup.
-export const RESULTS = true; // Whether sites opened from search results are checked, until someone chooses.
+export const LINKS = true; // Whether clicked links are checked, until someone chooses.
+const REMEMBER_LINK = 12 * REMEMBER; // Clicks are many, and the threat sources allow only so many lookups a day.
 const ENGINES = [
   [/^(www\.)?google\.[a-z.]+$/, /^\/search$/, 'q'], [/^(www\.|cn\.)?bing\.com$/, /^\/search$/, 'q'],
   [/^(www\.|html\.)?duckduckgo\.com$/, /^\/(html\/?)?$/, 'q'], [/^search\.brave\.com$/, /^\/search$/, 'q'],
@@ -35,6 +36,14 @@ export function opened(address) {
   return engineOf(url) || url.host === new URL(SERVER).host ? null : tidy(address);
 }
 
+/** Cut a path before a part that looks like a key, as in links for a password reset or an invitation. */
+function withoutSecrets(path) {
+  const parts = path.split('/');
+  const secret = parts.findIndex(part => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(part) || part.includes('@') || /%40/.test(part)
+    || part.split(/[-_.~]|%[0-9a-f]{2}/i).some(word => word.length >= 16 && /\d/.test(word) && /[a-z]/i.test(word)));
+  return secret < 0 ? path : `${parts.slice(0, secret).join('/')}/`;
+}
+
 /** Leave out the part after "?": it can hold private data, and automatic lookups are visible to colleagues. */
 function tidy(value) {
   if (!value) return null;
@@ -43,7 +52,8 @@ function tidy(value) {
   try { url = new URL(/^https?:\/\//i.test(value) ? value : `http://${value}`); } catch { return null; }
   const host = siteOf(url.href);
   if (!host || INTERNAL.test(host)) return null;
-  return url.pathname === '/' && !url.port ? host : `${url.protocol}//${url.host}${url.pathname}`;
+  const path = withoutSecrets(url.pathname);
+  return path === '/' && !url.port ? host : `${url.protocol}//${url.host}${path}`;
 }
 
 /** Runs inside the page. The popup is a frame from the extension, so the page can't read what it says. */
@@ -100,10 +110,10 @@ async function openWindow(tabId, id) {
 }
 
 const running = new Map(); // Value to answer, so that two tabs don't ask at the same time.
-async function answer(value) {
+async function answer(value, longest) {
   const name = `seen:${value}`;
   const seen = (await api.storage.session.get(name))[name];
-  if (seen && Date.now() - seen.time < REMEMBER) return seen.result;
+  if (seen && Date.now() - seen.time < longest) return seen.result;
   if (!running.has(value)) {
     running.set(value, request('check', {body: {indicator: value}}).then(async full => {
       const {indicator, verdict, score, source, detail} = full;
@@ -118,7 +128,7 @@ async function answer(value) {
 const tabs = new Map(); // Tab to its latest check.
 const starts = new Map(); // Tab to the address before any redirect.
 
-async function check(tabId, value) {
+async function check(tabId, value, longest = REMEMBER) {
   const {automatic = true} = await api.storage.local.get('automatic');
   if (!automatic || !await getKey()) return;
   const id = crypto.randomUUID();
@@ -128,7 +138,7 @@ async function check(tabId, value) {
   if (!await show(tabId, id)) await openWindow(tabId, id).catch(() => {});
   let state;
   try {
-    state = {value, result: await answer(value)};
+    state = {value, result: await answer(value, longest)};
   } catch (error) {
     state = {value, problem: error.message, reconnect: error.reconnect};
   }
@@ -136,22 +146,15 @@ async function check(tabId, value) {
   popups.get(id)?.postMessage(state);
 }
 
-// Kept in the browser's session storage, because the background part sleeps while someone reads the results.
-const resultsKey = tabId => `results:${tabId}`;
-const setResults = (tabId, on) => on ? api.storage.session.set({[resultsKey(tabId)]: true}) : api.storage.session.remove(resultsKey(tabId));
-const onResults = async tabId => Boolean((await api.storage.session.get(resultsKey(tabId)))[resultsKey(tabId)]);
+// The site that each tab shows. Kept in the browser's session storage, because the background part sleeps while someone reads.
+const siteKey = tabId => `site:${tabId}`;
+const siteIn = async tabId => (await api.storage.session.get(siteKey(tabId)))[siteKey(tabId)];
 
-/** True when this is the first site opened from a page of search results. */
-async function fromResults(tabId, url, typed) {
-  const address = new URL(url);
-  const engine = engineOf(address);
-  if (engine) {
-    if (engine[1].test(address.pathname)) await setResults(tabId, true);
-    return false;
-  }
-  const from = await onResults(tabId);
-  if (from) await setResults(tabId, false);
-  return from && !typed && (await api.storage.local.get({results: RESULTS})).results;
+/** Going from one page to the next inside a site is not worth a new check: the site was checked on the way in. */
+export function sameSite(a, b) {
+  if (!a) return false;
+  const [one, two] = [a, b].map(host => host.replace(/^www\./, ''));
+  return one === two || one.endsWith(`.${two}`) || two.endsWith(`.${one}`);
 }
 
 async function arrived({tabId, frameId, url, transitionType, transitionQualifiers = []}) {
@@ -162,11 +165,15 @@ async function arrived({tabId, frameId, url, transitionType, transitionQualifier
   const back = transitionType === 'reload' || transitionQualifiers.includes('forward_back');
   const typed = ['typed', 'generated', 'keyword'].includes(transitionType) || transitionQualifiers.includes('from_address_bar');
   const last = tabs.get(tabId);
-  const clicked = await fromResults(tabId, url, typed);
+  const before = await siteIn(tabId);
+  const site = new URL(url).hostname;
+  await api.storage.session.set({[siteKey(tabId)]: site});
   if (back) return;
+  // Without a page before it, the link came from another program, such as mail.
+  const clicked = transitionType === 'link' && !sameSite(before, site) && (await api.storage.local.get({links: LINKS})).links;
   const value = searched(url) ?? (typed ? opened(start) : clicked ? opened(url) : null);
   if (value && value === last?.value && Date.now() - last.time < 1500) return; // Firefox reports a failed address twice.
-  if (value && (typed || value !== last?.value)) check(tabId, value);
+  if (value && (typed || value !== last?.value)) check(tabId, value, typed ? REMEMBER : REMEMBER_LINK);
   else if (typed) tabs.delete(tabId);
   // The page moved on by itself. Later than this it was a click, and an old popup would be misleading.
   else if (Date.now() - last?.time < FOLLOW) show(tabId, last.id);
@@ -200,7 +207,8 @@ export function watch() {
   });
   api.webNavigation.onErrorOccurred.addListener(failed);
   api.webNavigation.onCreatedNavigationTarget.addListener(async ({sourceTabId, tabId}) => {
-    if (await onResults(sourceTabId)) await setResults(tabId, true);
+    const site = await siteIn(sourceTabId);
+    if (site && !await siteIn(tabId)) await api.storage.session.set({[siteKey(tabId)]: site});
   });
-  api.tabs.onRemoved.addListener(tabId => { tabs.delete(tabId); starts.delete(tabId); setResults(tabId, false); });
+  api.tabs.onRemoved.addListener(tabId => { tabs.delete(tabId); starts.delete(tabId); api.storage.session.remove(siteKey(tabId)); });
 }

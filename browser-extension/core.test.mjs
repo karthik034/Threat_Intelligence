@@ -52,7 +52,7 @@ test('only the site name leaves the browser', () => {
   assert.equal(siteOf(undefined), null);
 });
 
-const {opened, searched} = await import('./dist/threat-check-chromium/watch.js');
+const {opened, sameSite, searched} = await import('./dist/threat-check-chromium/watch.js');
 test('searches', () => {
   const google = text => searched(`https://www.google.co.in/search?q=${encodeURIComponent(text)}&start=10`);
   for (const text of ['evil.example.com', '8.8.8.8', '44d88612fea8a8f36de82e1278abb02f', '2606:4700::1111']) assert.equal(google(text), text);
@@ -62,6 +62,17 @@ test('searches', () => {
   assert.equal(searched('https://www.bing.com/search?q=evil.com'), 'evil.com');
   assert.equal(searched('https://search.yahoo.com/search?p=evil.com'), 'evil.com');
   assert.equal(searched('https://evil.com/search?q=other.com'), null);
+});
+test('keys in an address stay private', () => {
+  assert.equal(opened('https://shop.com/reset/a8f3K2mZ9qLw71XyTb0c/now'), 'https://shop.com/reset/');
+  assert.equal(opened('https://shop.com/3f2b8c1e-aaaa-4bbb-8ccc-1234567890ab'), 'shop.com');
+  assert.equal(opened('https://shop.com/u/joe@mail.com/x'), 'https://shop.com/u/');
+  for (const path of ['news/top-10-best-things-to-do-in-2026-this-winter', 'files/setup.exe', 'wp-content/plugins/login.php'])
+    assert.equal(opened(`https://shop.com/${path}?a=1`), `https://shop.com/${path}`);
+});
+test('same site', () => {
+  assert.ok(sameSite('www.a.com', 'a.com') && sameSite('a.com', 'x.a.com') && sameSite('a.com', 'a.com'));
+  assert.ok(!sameSite('a.github.io', 'b.github.io') && !sameSite('bada.com', 'a.com') && !sameSite(undefined, 'a.com'));
 });
 test('opened addresses', () => {
   assert.equal(opened('https://evil.com/'), 'evil.com');

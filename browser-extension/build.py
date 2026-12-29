@@ -11,7 +11,7 @@ from pathlib import Path
 
 BASE = Path(__file__).resolve().parent
 LIVE = 'https://threatintelligence-production.up.railway.app'
-VERSION = '1.2.0'
+VERSION = '1.3.0'
 
 
 def manifest(browser):
