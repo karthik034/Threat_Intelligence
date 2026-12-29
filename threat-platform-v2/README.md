@@ -55,7 +55,7 @@ Then open http://127.0.0.1:8000/. The data is kept in a Docker volume. To use yo
 You need a [Railway](https://railway.com/) account. See its [plans and prices](https://docs.railway.com/pricing/plans).
 
 1. Create a new project and add a PostgreSQL database.
-2. Add a service from this GitHub repository. In its settings, set the branch to `threat-platform-v2`, the root directory to `/threat-platform-v2` and the config file to `/threat-platform-v2/railway.json`.
+2. Add a service from this GitHub repository. In its settings, set the branch to `threat-platform-v2`, the root directory to `/threat-platform-v2` and the health check path to `/health/`.
 3. Add these variables to the service:
    - `DATABASE_URL`: `${{Postgres.DATABASE_URL}}`
    - `ADMIN_PASSWORD`: a strong temporary password. The username is `admin` unless you set `ADMIN_USERNAME`.
