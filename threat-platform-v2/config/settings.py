@@ -127,6 +127,10 @@ WHITENOISE_USE_FINDERS = True
 
 # Shown in the menu and on the sign-in page.
 ORGANISATION_NAME = env('ORGANISATION_NAME')
+# Fetch registration, DNS, certificate and hosting details for each lookup from public sources.
+LIVE_DETAILS = env_bool('LIVE_DETAILS', 'True')
+# Kept in memory. The default of 300 entries is too few for many users.
+CACHES = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache', 'OPTIONS': {'MAX_ENTRIES': 20000}}}
 AUTO_UPDATE_FEEDS = env_bool('AUTO_UPDATE_FEEDS', 'True')
 MALTIVERSE_API_KEY = env('MALTIVERSE_API_KEY')
 VIRUSTOTAL_API_KEY = env('VIRUSTOTAL_API_KEY')

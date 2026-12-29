@@ -197,10 +197,12 @@ td.date{color:var(--muted)}
 .tag.malicious::before,.key.malicious{background:var(--bad);rotate:45deg;border-radius:1px}
 .tag.suspicious::before,.key.suspicious{background:var(--warn);clip-path:polygon(50% 0,100% 100%,0 100%);border-radius:0}
 .tag.safe::before,.key.safe{background:var(--good);border-radius:50%}
+.tag.low::before,.key.low{border:2px solid var(--good);background:none;border-radius:50%}
+.tag.caution::before,.key.caution{background:light-dark(#c98500,#fbb315);border-radius:1px}
 .tag.malicious,.state.rejected{background:var(--bad-wash);color:var(--bad-text)}
 .tag.suspicious{background:var(--warn-wash);color:var(--warn-text)}
-.tag.safe,.state.approved{background:var(--good-wash);color:var(--good-text)}
-.state.pending{background:var(--wait-wash);color:var(--wait-text)}
+.tag.safe,.tag.low,.state.approved{background:var(--good-wash);color:var(--good-text)}
+.tag.caution,.state.pending{background:var(--wait-wash);color:var(--wait-text)}
 .state.info{background:var(--wash);color:var(--accent)}
 .severity{flex:none;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
 .severity::before{--n:25%;content:"";flex:none;width:22px;height:10px;color:var(--none);
@@ -236,9 +238,10 @@ background:linear-gradient(90deg,currentColor var(--n),var(--line) 0);
 .console button{min-height:44px;padding-inline:26px}
 .console p:last-child{margin:0;font-size:.8125rem}
 .result{--tone:var(--none);border-top:3px solid var(--tone)}
-.result.malicious{--tone:var(--bad)}
-.result.suspicious{--tone:var(--warn)}
-.result.safe{--tone:var(--good)}
+.result:has(>.malicious){--tone:var(--bad)}
+.result:has(>.suspicious){--tone:var(--warn)}
+.result:has(>.safe,>.low){--tone:var(--good)}
+.result:has(>.caution){--tone:light-dark(#c98500,#fbb315)}
 .verdict{display:grid;grid-template-columns:minmax(0,1fr) 240px;gap:16px 40px;align-items:center;padding:22px 20px;border-bottom:1px solid var(--line)}
 .verdict h2{margin:10px 0 4px;font-size:1.3125rem;letter-spacing:-.015em;overflow-wrap:anywhere}
 .verdict p{margin:0;color:var(--muted)}
@@ -250,6 +253,24 @@ background:linear-gradient(90deg,currentColor var(--n),var(--line) 0);
 .scale .safe{fill:var(--good)}
 .scale .suspicious{fill:var(--warn)}
 .scale .malicious{fill:var(--bad)}
+
+/* Live details */
+.live{margin:28px 0 14px}
+.live h2{font-size:1.125rem;letter-spacing:-.01em}
+.cards{columns:2;column-gap:20px}
+.cards .panel{display:inline-block;width:100%;break-inside:avoid}
+.cards .facts,.wide-facts{margin:0}
+.cards .facts dd span,.wide-facts dd span{display:block}
+.cards .facts dd span+span,.wide-facts dd span+span{margin-top:3px}
+.cards .panel>footer{padding-block:8px;font-size:.75rem}
+.reasons{display:grid;gap:10px;margin:0;padding:0;list-style:none}
+.reasons li,.failed{display:flex;gap:10px;margin:0;overflow-wrap:anywhere}
+.reasons .icon{margin-top:1px;color:var(--muted)}
+.reasons .against .icon{color:var(--warn-text)}
+.reasons .favour .icon{color:var(--good-text)}
+.next{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+.failed{color:var(--wait-text)}
+.fine{font-size:.8125rem}
 
 /* Report */
 .indicator{padding:9px 12px;border:1px solid var(--line);border-radius:6px;background:var(--raised);font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;overflow-wrap:anywhere}
@@ -326,8 +347,9 @@ pre code{overflow-wrap:normal}
 .bar-fill{display:block;height:100%;border-radius:0 3px 3px 0;background:var(--series)}
 .bar-fill.malicious{background:var(--bad)}
 .bar-fill.suspicious{background:var(--warn)}
-.bar-fill.unverified{background:var(--none)}
-.bar-fill.safe{background:var(--good)}
+.bar-fill.caution{background:light-dark(#c98500,#fbb315)}
+.bar-fill.safe,.bar-fill.low{background:var(--good)}
+.bar-fill.low{opacity:.6}
 .tip{position:fixed;z-index:12;min-width:160px;padding:10px 14px;background:var(--card);border:1px solid var(--line);border-radius:8px;font-size:.8125rem;pointer-events:none;box-shadow:0 8px 24px #0b102026}
 .tip b{display:block;margin-bottom:4px;font-weight:600}
 .tip div{display:flex;gap:8px;align-items:center}
@@ -342,6 +364,7 @@ pre code{overflow-wrap:normal}
 .wide+.panel{grid-column:span 2}
 }
 @media(max-width:1000px){
+.cards{columns:1}
 .split,.split.guide{grid-template-columns:minmax(0,1fr);gap:0}
 .toc{display:none}
 }

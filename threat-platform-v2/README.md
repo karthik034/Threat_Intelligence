@@ -21,6 +21,7 @@ Settings are in `.env`, which `run.bat` creates. Never share or commit this file
   - `VIRUSTOTAL_API_KEY`: a [VirusTotal](https://www.virustotal.com/) key. The free public API [must not be used in commercial products or services](https://docs.virustotal.com/docs/public-vs-premium-api), so commercial use needs the Premium API.
   - `URLHAUS_AUTH_KEY`: a key from [abuse.ch](https://auth.abuse.ch/). Commercial use [may require a paid subscription](https://urlhaus.abuse.ch/api/).
 - `ORGANISATION_NAME`: your organisation's name, shown in the menu and on the sign-in page.
+- `LIVE_DETAILS`: `True` shows live registration, DNS, certificate and hosting details with each lookup. The domain, IP address or file hash is sent to public registries, DNS, [crt.sh](https://crt.sh/) and [CIRCL hashlookup](https://www.circl.lu/services/hashlookup/), and the site is contacted to read its certificate. The path of a URL is never sent, and no page is opened. Location data comes from [DB-IP](https://db-ip.com/) (CC BY 4.0), which is downloaded once a month.
 - `MISP_URL` and `MISP_KEY`: your MISP server and a key for it. The key needs permission to add events if you want to share reports, and to publish if `MISP_PUBLISH` is `True`. By default, shared reports are visible only to your own organisation on that server and are not published.
 - `DB_ENGINE`: `sqlite` needs no setup. For MySQL 8.0.11 or newer, create an empty database called `threat_v2`, set this to `mysql` and fill in the other `DB_` settings.
 
@@ -34,6 +35,8 @@ These public lists are downloaded once a day while the app is running, and need 
 | [CIRCL OSINT](https://www.circl.lu/doc/misp/feed-osint/) | MISP feed | TLP:CLEAR, so sharing is allowed. CIRCL doesn't state a separate licence |
 | [Botvrij.eu](https://www.botvrij.eu/) | MISP feed | Off by default. Free for commercial use, but resale is not allowed, on its own or in a larger package |
 | [IPsum](https://github.com/stamparm/ipsum) | Text list | Public domain |
+| IPsum watch list | Text list | Public domain. Addresses on 3 or more blocklists |
+| [HaGeZi Threat Intelligence](https://github.com/hagezi/dns-blocklists) (mini) | Text list | GPL-3.0. Collected from many public lists, so it counts as suspicious on its own |
 
 To update them yourself, for example from a scheduled task, run `manage.py update_feeds` and set `AUTO_UPDATE_FEEDS=False` in `.env`.
 
@@ -42,6 +45,8 @@ To update them yourself, for example from a scheduled task, run `manage.py updat
 Create a key on the API access page, which also lists every request. For example:
 
     curl http://127.0.0.1:8000/api/v1/check -H "Authorization: Bearer YOUR_KEY" -H "Content-Type: application/json" -d "{\"indicator\": \"example.com\"}"
+
+The reply holds the verdict, the reasons for it and the live details.
 
 ## Run it with Docker
 
@@ -72,7 +77,12 @@ Each source gives a score from 0 (no known threats) to 100. The highest one coun
 - 70 or more: malicious
 - 30 to 69: suspicious
 - Below 30: safe, if at least one source has information about it
-- No information, or no source answered: unverified, never safe
+
+When no source knows an indicator, the platform works out the risk from the live details: the age of the domain, its certificate, its hosting, copied brand names and more. Each reason is shown.
+
+- Suspicious (30 to 65): the warning signs add up. Analysis alone never says malicious, unless CIRCL lists the file as malware.
+- Low risk: no serious warning signs, and enough evidence, such as an established domain with a working address.
+- Caution: not enough evidence either way. This is also the answer for a file hash that nobody recognises, because a hash says nothing about what a file does.
 
 A blocklist entry always means malicious. An allowlist entry means safe for that domain, IP address or file, but not for single pages on it.
 

@@ -3,10 +3,14 @@ import os
 import subprocess
 import sys
 import tempfile
-from datetime import date
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
+from uuid import uuid4
 
 from django.conf import settings
 from django.core.cache import cache
@@ -17,11 +21,11 @@ from django.test import Client, SimpleTestCase, TestCase, TransactionTestCase, o
 from django.urls import reverse
 from django.utils import timezone
 
-from . import feeds, sources, stats
+from . import assess, details, feeds, geo, sources, stats
 from .api import create_key
 from .checker import check, combine
 from .indicators import parse
-from .models import Alert, ApiKey, Event, Feed, FeedEntry, Report, Rule, User
+from .models import Alert, ApiKey, Event, Feed, FeedEntry, FeedEvent, Report, Rule, User
 from .sources import Finding
 
 PASSWORD = 'Correct-horse-42'
@@ -32,7 +36,7 @@ def reply(status=200, data=None):
 
 
 NO_KEYS = dict(MALTIVERSE_API_KEY='', VIRUSTOTAL_API_KEY='', URLHAUS_AUTH_KEY='', MISP_URL='', MISP_KEY='',
-               AUTO_UPDATE_FEEDS=False)
+               AUTO_UPDATE_FEEDS=False, LIVE_DETAILS=False)
 
 
 @override_settings(**NO_KEYS)
@@ -156,11 +160,11 @@ class CheckerTests(Base):
     def test_lookalikes_are_not_safe(self):
         for domain in ('google.com.evil-login.tk', 'notgoogle.com', 'mail.com', 'x.com', 'sites.google.com',
                        'https://google.com/redirect'):
-            self.assertEqual(check(domain).verdict, 'unverified', domain)
+            self.assertEqual(check(domain).verdict, 'caution', domain)
         self.assertEqual(check('www.google.com').verdict, 'safe')
         self.assertEqual(check('a.b.bad.example').verdict, 'malicious')
         self.assertEqual(check('https://a.bad.example/x').verdict, 'malicious')
-        self.assertEqual(check('notbad.example').verdict, 'unverified')
+        self.assertEqual(check('notbad.example').verdict, 'caution')
 
     def test_block_beats_allow(self):
         Rule.objects.create(value='ok.bad.example', action='allow')
@@ -169,8 +173,8 @@ class CheckerTests(Base):
     def test_combine(self):
         def f(*scores):
             return combine([Finding(str(i), score, '') for i, score in enumerate(scores)])[:2]
-        self.assertEqual(f(), ('unverified', None))
-        self.assertEqual(f(None, None), ('unverified', None))
+        self.assertEqual(f(), ('caution', None))
+        self.assertEqual(f(None, None), ('caution', None))
         self.assertEqual(f(None, 0), ('safe', 0))
         self.assertEqual(f(0, 30), ('suspicious', 30))
         self.assertEqual(f(0, 90), ('malicious', 90))
@@ -244,6 +248,226 @@ class CheckerTests(Base):
             cache.clear()
             client.search.return_value = {'errors': (403, 'no')}
             self.assertFalse(sources.ask('MISP', 'domain', 'evil.org').answered)
+
+
+RDAP_LISTS = {'dns': [[['org', 'com'], ['https://rdap.test/']]], 'ipv4': [[['198.0.0.0/8'], ['https://wide.test/']],
+                                                                        [['198.51.0.0/16'], ['https://near.test/']]]}
+
+
+def rdap_domain(days, **extra):
+    return {
+        'status': ['active'], 'nameservers': [{'ldhName': 'NS1.TEST.'}], 'secureDNS': {'delegationSigned': True},
+        'events': [{'eventAction': 'registration', 'eventDate': (timezone.now() - timedelta(days=days)).isoformat()}],
+        'entities': [{'roles': ['registrar'], 'vcardArray': ['vcard', [['fn', {}, 'text', 'Good Names Ltd']]], 'entities': [
+            {'roles': ['abuse'], 'vcardArray': ['vcard', [['email', {}, 'text', 'abuse@names.test']]]}]}], **extra}
+
+
+class DetailTests(Base):
+    """Every outside call is replaced, so these tests need no network."""
+
+    def registration(self, record, domain='shop.example.org'):
+        with patch('threats.details.rdap_servers', RDAP_LISTS.get), \
+                patch('threats.details.fetch_json', return_value=record) as fetch:
+            section, _ = details.fetch('registration', domain)
+        return section, fetch
+
+    def test_registration(self):
+        section, fetch = self.registration(rdap_domain(4000))
+        self.assertEqual(fetch.call_args[0][0], 'https://rdap.test/domain/example.org')
+        rows = dict(section.rows)
+        self.assertEqual((rows['Registrar'], rows['Report abuse to'], rows['DNSSEC'], rows['Name servers']),
+                         (['Good Names Ltd'], ['abuse@names.test'], ['Signed'], ['ns1.test']))
+        self.assertIn('10 years ago', rows['Registered'][0])
+        self.assertIn('established', section.facts)
+        section, _ = self.registration(rdap_domain(3, status=['client hold']))
+        self.assertEqual(sorted(points for points, _ in section.warnings), [30, 35])
+        self.assertNotIn('established', section.facts)
+
+    def test_missing_and_broken_answers_are_named(self):
+        self.assertEqual(self.registration(None)[0].status, 'empty')
+        self.assertEqual(self.registration({}, 'name.de')[0].status, 'empty')
+        self.assertEqual(self.registration({'entities': 'x'})[0].status, 'failed')
+        with patch('threats.details.requests.get', side_effect=sources.requests.Timeout):
+            section, keep = details.fetch('file', 'a' * 64)
+        self.assertEqual((section.status, keep), ('failed', details.FAILED_SECONDS))
+
+    def test_nearest_address_registry_is_asked(self):
+        with patch('threats.details.rdap_servers', RDAP_LISTS.get), \
+                patch('threats.details.fetch_json', return_value={'name': 'NET', 'startAddress': 'a', 'endAddress': 'b'}) as fetch:
+            details.fetch('network', '198.51.100.7')
+        self.assertEqual(fetch.call_args[0][0], 'https://near.test/ip/198.51.100.7')
+
+    def test_internal_names_and_addresses_are_never_contacted(self):
+        with patch('threats.details.resolver') as resolver, patch('threats.details.socket.create_connection') as connect:
+            for name in ('postgres.railway.internal', 'server.local'):
+                for key in ('dns', 'certificate', 'hosting'):
+                    self.assertEqual(details.fetch(key, name)[0].status, 'empty')
+            resolver.assert_not_called()
+            with patch('threats.details.records', side_effect=lambda n, k: ['10.0.0.5', '127.0.0.1'] if k == 'A' else ['fd12::1']):
+                self.assertEqual(details.addresses_of('example.org'), [])
+                self.assertEqual(details.fetch('certificate', 'example.org')[0].status, 'empty')
+            connect.assert_not_called()
+
+    def test_only_the_host_of_a_url_is_sent_out(self):
+        plan = details.plan('url', 'https://example.org/reset?token=secret')
+        self.assertEqual({value for key, value in plan if key != 'url'}, {'example.org'})
+
+    def test_certificate_log_is_asked_rarely(self):
+        details._slots.clear()
+        with patch('threats.details.fetch_json', return_value=[{'name_value': 'a.example.org\nevil.test', 'not_before': '2026-01-01T00:00:00'}]):
+            first = [details.fetch('names', 'example.org')[0] for _ in range(5)]
+        details._slots.clear()
+        self.assertEqual([s.status for s in first], ['ok'] * 4 + ['failed'])
+        self.assertEqual(dict(first[0].rows)['Names in use'], ['a.example.org'])
+
+    def test_location_is_read_from_the_downloaded_files(self):
+        month = timezone.localdate().replace(day=1)
+        city = {'city': {'names': {'en': 'Pune'}}, 'subdivisions': [{'names': {'en': 'Maharashtra'}}], 'country': {'names': {'en': 'India'}}}
+        asn = {'autonomous_system_number': 64500, 'autonomous_system_organization': 'Example Net'}
+        with patch.dict(geo._readers, {'city': (month, {'198.51.100.7': city}), 'asn': (month, {'198.51.100.7': asn})}):
+            self.assertEqual(geo.locate('198.51.100.7'), {'place': 'Pune, Maharashtra, India', 'network': 'AS64500 Example Net'})
+            self.assertEqual(geo.locate('198.51.100.8'), {'place': None, 'network': None})
+
+
+def part(key, **fields):
+    return details.Section(key, key.title(), 'Test', status=fields.pop('status', 'ok'), **fields)
+
+
+GOOD_SITE = [part('registration', facts=('established',)), part('dns', facts=('online',), addresses=('198.51.100.7',))]
+
+
+class AssessmentTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.feed = Feed.objects.create(name='Loaded', url='https://a.test', format='text', entry_count=1)
+
+    def verdict(self, kind, value, sections):
+        result = assess.assess(kind, value, sections)
+        return result.verdict, result.score
+
+    def test_low_risk_needs_evidence(self):
+        self.assertEqual(self.verdict('domain', 'plain.org', GOOD_SITE), ('low', 0))
+        self.assertEqual(self.verdict('domain', 'plain.org', GOOD_SITE[:1])[0], 'caution')
+        self.assertEqual(self.verdict('domain', 'plain.org', GOOD_SITE[1:])[0], 'caution')
+        self.assertEqual(self.verdict('domain', 'plain.org', [part('dns', status='failed')])[0], 'caution')
+        self.assertEqual(self.verdict('url', 'https://me.github.io/x', GOOD_SITE)[0], 'caution')
+        self.assertEqual(self.verdict('url', 'https://sites.google.com/x', GOOD_SITE)[0], 'caution')
+        self.feed.delete()
+        self.assertEqual(self.verdict('domain', 'plain.org', GOOD_SITE)[0], 'caution')
+
+    def test_warning_signs_add_up_but_never_reach_malicious(self):
+        self.assertEqual(self.verdict('domain', 'paypa1.com', GOOD_SITE)[0], 'suspicious')
+        self.assertEqual(self.verdict('domain', 'paypal-login.com', GOOD_SITE)[0], 'suspicious')
+        many = [part('registration', warnings=((35, 'a'), (30, 'b'), (30, 'c')))]
+        self.assertEqual(self.verdict('domain', 'paypal-login.com', many), ('suspicious', 65))
+        FeedEntry.objects.create(feed=self.feed, indicator_type='ip', value='198.51.100.7', digest=feeds.digest('198.51.100.7'))
+        self.assertEqual(self.verdict('domain', 'plain.org', GOOD_SITE), ('suspicious', 40))
+
+    def test_real_brands_are_not_flagged(self):
+        for host in ('google.com', 'google.co.in', 'mail.google.com', 'pineapple.org', 'chased.org', 'plain.org'):
+            self.assertEqual(assess.name_warnings(host), [], host)
+        for host in ('g00gle.com', 'gooogle.com', 'rnicrosoft.com', 'paypal.evil.org', 'secure-hdfcbank.net', 'xn--pple-43d.com'):
+            self.assertTrue(assess.name_warnings(host), host)
+
+    def test_unknown_file_is_never_low_risk(self):
+        value = 'a' * 64
+        for section in (part('file', status='empty'), part('file', status='failed'), part('file')):
+            self.assertEqual(self.verdict('hash', value, [section]), ('caution', None))
+        self.assertEqual(self.verdict('hash', value, [part('file', facts=('known file',))]), ('low', 10))
+        self.assertEqual(self.verdict('hash', value, [part('file', facts=('malware',))]), ('malicious', 90))
+
+    def test_slow_certificate_log_does_not_hold_up_the_verdict(self):
+        event = Event.objects.create(kind='domain_check', indicator_type='domain', indicator='plain.org', verdict='caution',
+                                     source='Internal sources', created_at=timezone.now())
+        self.client.force_login(self.ravi)
+        with patch('threats.details.collect', return_value=[*GOOD_SITE, part('names', status='pending')]):
+            page = self.client.get(reverse('check_details', args=[event.pk]))
+        self.assertContains(page, 'Low risk')
+        self.assertContains(page, 'data-more')
+
+    def test_known_files(self):
+        for record, fact in (({'hashlookup:trust': 0}, ()), ({'hashlookup:trust': 80}, ('known file',)),
+                             ({'ProductCode': {'ApplicationType': 'Hacker Tool'}}, ()),
+                             ({'KnownMalicious': 'list', 'hashlookup:trust': 90}, ('malware',))):
+            with patch('threats.details.fetch_json', return_value=record):
+                self.assertEqual(details.fetch('file', 'a' * 64)[0].facts, fact)
+
+    @override_settings(LIVE_DETAILS=True)
+    def test_page_fills_in_and_log_is_updated_once(self):
+        waiting = [part('registration', status='pending'), GOOD_SITE[1]]
+        self.client.force_login(self.ravi)
+        with patch('threats.details.collect', return_value=waiting), patch('threats.details.when_ready') as when_ready:
+            page = self.client.post(reverse('check'), {'indicator': 'plain.org'})
+        self.assertContains(page, 'Analysing')
+        self.assertNotContains(page, 'Unverified')
+        event = Event.objects.get()
+        url = reverse('check_details', args=[event.pk])
+        self.assertContains(page, f'data-more="{url}"')
+        with patch('threats.details.collect', return_value=GOOD_SITE):
+            with patch('threats.activity.close_old_connections'):
+                when_ready.call_args[0][2]()  # The background step, as if the user had left.
+            event.refresh_from_db()
+            self.assertEqual((event.verdict, event.source), ('low', assess.SOURCE))
+            page = self.client.get(url)
+        self.assertContains(page, 'Low risk')
+        self.assertNotContains(page, 'data-more')
+        with patch('threats.details.collect', return_value=[part('registration', warnings=((50, 'x'),))]):
+            self.client.get(url)
+        event.refresh_from_db()
+        self.assertEqual(event.verdict, 'low')  # A later look doesn't rewrite the log.
+        self.client.logout()
+        self.assertEqual(self.client.get(url).status_code, 302)
+
+    @override_settings(LIVE_DETAILS=True)
+    def test_a_known_threat_keeps_its_verdict(self):
+        with patch('threats.details.collect', return_value=GOOD_SITE):
+            self.client.force_login(self.ravi)
+            self.client.post(reverse('check'), {'indicator': 'bad.example'})
+        event = Event.objects.get()
+        self.assertEqual((event.verdict, event.score, event.source), ('malicious', 100, 'Blocklist'))
+
+    def test_related_threats(self):
+        campaign = FeedEvent.objects.create(feed=self.feed, uuid=uuid4(), title='Fake parcel', date='2026-01-01', timestamp=1)
+        for value in ('evil.org', 'other-evil.org'):
+            FeedEntry.objects.create(feed=self.feed, event=campaign, indicator_type='domain', value=value, digest=feeds.digest(value))
+        self.client.force_login(self.ravi)
+        page = self.client.post(reverse('check'), {'indicator': 'evil.org'})
+        self.assertContains(page, 'other-evil.org')
+        self.assertContains(page, 'Fake parcel')
+
+
+class PoolTests(SimpleTestCase):
+    """Many people at once: pages answer at once, and the same lookup is fetched only once."""
+
+    @override_settings(LIVE_DETAILS=True)
+    def test_shared_work(self):
+        cache.clear()
+        gate, calls, done = threading.Event(), [], threading.Event()
+
+        def slow(value):
+            calls.append(value)
+            gate.wait(5)
+            return details.Found(rows=[('A', ['b'])])
+        with patch.dict(details.SECTIONS, {k: (*v[:2], slow, v[3]) for k, v in details.SECTIONS.items()}):
+            started = time.monotonic()
+            with ThreadPoolExecutor(20) as people:
+                answers = list(people.map(lambda _: details.collect('ip', '198.51.100.7'), range(100)))
+            self.assertLess(time.monotonic() - started, 2)
+            self.assertTrue(all(details.is_pending(sections) for sections in answers))
+            details.when_ready('ip', '198.51.100.7', done.set)
+            self.assertFalse(done.wait(0.2))
+            gate.set()
+            self.assertTrue(done.wait(5))
+            self.assertFalse(details.is_pending(details.collect('ip', '198.51.100.7')))
+        self.assertEqual(len(calls), 2)
+        self.assertFalse(details._running)
+
+    @override_settings(LIVE_DETAILS=True)
+    def test_overload_and_old_entries(self):
+        cache.clear()
+        with patch('threats.details.MAX_WAITING', 0):
+            self.assertEqual({s.status for s in details.collect('ip', '198.51.100.9')}, {'failed'})
+        self.assertEqual(details.collect('url', 'not a url'), [])
 
 
 class LogTests(Base):
@@ -339,7 +563,7 @@ class ReportTests(Base):
                          ('evil.org', 'phishing,email', 'pending'))
         self.assertTrue(Alert.objects.filter(user=self.admin).exists())
         self.assertEqual(self.client.get(self.url).status_code, 200)
-        self.assertEqual(check('evil.org').verdict, 'unverified')
+        self.assertEqual(check('evil.org').verdict, 'caution')
         self.assertContains(self.client.post(reverse('report_add'), {
             'indicator': 'evil.org', 'title': 'x', 'severity': 'low', 'description': 'x'}), 'already been reported')
         self.client.force_login(self.asha)
@@ -365,7 +589,7 @@ class ReportTests(Base):
         self.assertFalse(self.asha.alerts.filter(read=False).exists())
         self.assertTrue(self.ravi.alerts.filter(read=False).exists())
         self.review(decision='rejected', note='Not a threat')
-        self.assertEqual(check('evil.org').verdict, 'unverified')
+        self.assertEqual(check('evil.org').verdict, 'caution')
 
     def test_approval_can_block(self):
         Rule.objects.create(value='evil.org', action='allow')
@@ -459,7 +683,7 @@ class FeedTests(Base):
         self.assertEqual((result.verdict, result.score, result.source, result.detail), ('malicious', 80, 'F', 'Campaign <x>'))
         self.assertEqual(check('https://evil-feed.org/login').verdict, 'malicious')
         self.assertEqual(check('A' * 64).verdict, 'malicious')
-        self.assertEqual(check('news.org').verdict, 'unverified')
+        self.assertEqual(check('news.org').verdict, 'caution')
         self.client.force_login(self.ravi)
         self.assertContains(self.client.get(reverse('feed', args=[self.feed.pk])), 'Campaign &lt;x&gt;')
         self.update()
@@ -472,7 +696,7 @@ class FeedTests(Base):
         self.update()
         self.client.force_login(self.admin)
         self.client.post(reverse('feed_action', args=[self.feed.pk]), {'action': 'disable'})
-        self.assertEqual(check('evil-feed.org').verdict, 'unverified')
+        self.assertEqual(check('evil-feed.org').verdict, 'caution')
 
     def test_text_feed_keeps_old_entries_on_failure(self):
         feed = Feed.objects.create(name='T', url='https://feed.example/list.txt', format='text')
@@ -710,4 +934,4 @@ class ImportTests(TestCase):
         self.assertNotIn('plain-pw', ravi.password)
         self.assertEqual(User.objects.count(), 2)
         self.assertEqual(sorted(Event.objects.values_list('kind', 'verdict')), [
-            ('domain_check', 'malicious'), ('domain_check', 'unverified'), ('login_failed', '')])
+            ('domain_check', 'caution'), ('domain_check', 'malicious'), ('login_failed', '')])

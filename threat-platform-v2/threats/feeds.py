@@ -6,6 +6,7 @@ import re
 import threading
 import uuid
 from datetime import date, datetime, timedelta, timezone as tz
+from itertools import islice
 
 import requests
 from django.conf import settings
@@ -20,7 +21,8 @@ logger = logging.getLogger(__name__)
 TIMEOUT = 30
 MAX_BYTES = 20 * 1024 * 1024
 MAX_EVENTS = 100          # The newest events kept from each MISP feed.
-MAX_ENTRIES = 20_000      # Per event, or per text list.
+MAX_ENTRIES = 20_000      # Per event.
+MAX_LINES = 200_000       # Per text list.
 UPDATE_EVERY = timedelta(hours=24)
 RETRY_AFTER = timedelta(hours=1)
 
@@ -36,6 +38,13 @@ DEFAULT_FEEDS = [
     {'name': 'IPsum', 'format': 'text', 'enabled': True, 'score': 75,
      'url': 'https://raw.githubusercontent.com/stamparm/ipsum/master/levels/5.txt',
      'terms': 'Public domain. IP addresses on 5 or more blocklists'},
+    {'name': 'IPsum watch list', 'format': 'text', 'enabled': True, 'score': 45,
+     'url': 'https://raw.githubusercontent.com/stamparm/ipsum/master/levels/3.txt',
+     'terms': 'Public domain. IP addresses on 3 or more blocklists'},
+    # Collected from many public lists, so it can hold mistakes. That is why it scores below malicious on its own.
+    {'name': 'HaGeZi Threat Intelligence', 'format': 'text', 'enabled': True, 'score': 65,
+     'url': 'https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/tif.mini-onlydomains.txt',
+     'terms': 'GPL-3.0, by HaGeZi. Domains used for malware, phishing and scams'},
 ]
 
 # MISP attribute types, with the position of the useful part in combined values such as "domain|ip".
@@ -68,18 +77,25 @@ def download(url):
     return body.decode('utf-8', 'replace')
 
 
-def make_entries(feed, values, event=None):
-    entries = {}
+def parsed(values, limit):
+    """Return the valid indicators as {(type, value)}, in order and without repeats."""
+    found = {}
     for value in values:
         try:
-            kind, value = parse(value)
+            found[parse(value)] = None
         except ValueError:
             continue
-        entries.setdefault((kind, value), FeedEntry(
-            feed=feed, event=event, indicator_type=kind, value=value, digest=digest(value)))
-        if len(entries) >= MAX_ENTRIES:
+        if len(found) >= limit:
             break
-    return list(entries.values())
+    return found
+
+
+def save_entries(feed, found, event=None):
+    """Save in small steps, so a long list doesn't fill the memory."""
+    entries = (FeedEntry(feed=feed, event=event, indicator_type=kind, value=value, digest=digest(value))
+               for kind, value in found)
+    while batch := list(islice(entries, 2000)):
+        FeedEntry.objects.bulk_create(batch, batch_size=500)
 
 
 def event_values(event):
@@ -130,7 +146,7 @@ def load_misp(feed):
             feed.events.filter(uuid=key).delete()
             event = FeedEvent.objects.create(
                 feed=feed, uuid=key, title=title, tags=tags, date=day, timestamp=listed[key])
-            FeedEntry.objects.bulk_create(make_entries(feed, values, event), batch_size=500)
+            save_entries(feed, parsed(values, MAX_ENTRIES), event)
     # Drop events the publisher withdrew, and old ones past the limit.
     for event in feed.events.all():
         if str(event.uuid) not in newest:
@@ -139,12 +155,12 @@ def load_misp(feed):
 
 def load_text(feed):
     lines = (line.strip() for line in download(feed.url).splitlines())
-    entries = make_entries(feed, (line.split()[0] for line in lines if line and line[0] not in '#;/'))
-    if not entries:
+    found = parsed((line.split()[0] for line in lines if line and line[0] not in '#;/'), MAX_LINES)
+    if not found:
         raise FeedError('The feed was empty, so the earlier entries were kept.')
     with transaction.atomic():
         feed.entries.all().delete()
-        FeedEntry.objects.bulk_create(entries, batch_size=500)
+        save_entries(feed, found)
 
 
 def update(feed):

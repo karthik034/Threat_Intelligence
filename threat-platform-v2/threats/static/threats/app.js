@@ -65,6 +65,43 @@ function startApp() {
     }
   });
   improveFields(document);
+  followDetails();
+}
+
+// Fill in the live details as each source answers. Finished parts are left alone.
+async function followDetails() {
+  const started = Date.now();
+  let area = document.getElementById('details');
+  while (area?.dataset.more && Date.now() - started < 90000) {
+    await new Promise((resolve) => setTimeout(resolve, Date.now() - started < 10000 ? 1000 : 3000));
+    let page;
+    try {
+      const response = await fetch(area.dataset.more);
+      if (response.redirected || !response.ok) throw new Error('No answer');
+      page = new DOMParser().parseFromString(await response.text(), 'text/html');
+    } catch {
+      continue;
+    }
+    const fresh = page.getElementById('details');
+    if (!fresh) continue;
+    const verdict = fresh.querySelector('#verdict');
+    verdict.remove();
+    const decided = fresh.querySelector('#d-related') && !area.querySelector('#d-related');
+    if (decided || !fresh.dataset.more) {
+      document.getElementById('verdict').replaceWith(verdict);
+      area.replaceWith(fresh);
+      area = fresh;
+      continue;
+    }
+    for (const waiting of area.querySelectorAll('[data-state=pending]')) {
+      const ready = fresh.querySelector('#' + waiting.id);
+      if (ready && ready.dataset.state !== 'pending') waiting.replaceWith(ready);
+    }
+  }
+  if (area?.dataset.more) {
+    area.querySelector('[role=status]').textContent = 'Some sources did not answer. Look this up again to retry.';
+    for (const waiting of area.querySelectorAll('.wait')) waiting.textContent = 'No answer.';
+  }
 }
 
 function askFirst(question, action) {

@@ -17,8 +17,17 @@
   <table class="stack"><thead><tr><th>Verdict</th><th>Score</th><th>Meaning</th><th>Action</th></tr></thead><tbody>
     <tr><td class="value"><span class="tag malicious">Malicious</span></td><td data-label="Score">70 to 100</td><td data-label="Meaning">Known threat</td><td data-label="Action">Do not open it. Report who else received it.</td></tr>
     <tr><td class="value"><span class="tag suspicious">Suspicious</span></td><td data-label="Score">30 to 69</td><td data-label="Meaning">Warning signs found</td><td data-label="Action">Treat as unsafe until it has been reviewed.</td></tr>
-    <tr><td class="value"><span class="tag unverified">Unverified</span></td><td data-label="Score">N/A</td><td data-label="Meaning">No intelligence available</td><td data-label="Action">Treat as untrusted. New threats are often unknown at first.</td></tr>
-    <tr><td class="value"><span class="tag safe">Safe</span></td><td data-label="Score">0 to 29</td><td data-label="Meaning">No known threats</td><td data-label="Action">Proceed with normal care.</td></tr>
+    <tr><td class="value"><span class="tag caution">Caution</span></td><td data-label="Score">20 to 29, or not rated</td><td data-label="Meaning">Not listed anywhere, with too little evidence either way</td><td data-label="Action">Do not trust it yet. Confirm it through another channel.</td></tr>
+    <tr><td class="value"><span class="tag low">Low risk</span></td><td data-label="Score">0 to 29</td><td data-label="Meaning">Not listed anywhere, and the live details look normal</td><td data-label="Action">Proceed with normal care.</td></tr>
+    <tr><td class="value"><span class="tag safe">Safe</span></td><td data-label="Score">0</td><td data-label="Meaning">A trusted source or your allowlist vouches for it</td><td data-label="Action">Proceed with normal care.</td></tr>
+  </tbody></table>
+  <div class="body"><p>When no threat source lists an indicator, the platform works out the risk from live details: the age of the domain, its certificate, where it is hosted, copied brand names and more. The reasons are listed under "Risk assessment".</p><p class="muted">A file hash only identifies a file. If nobody recognises it, the result is Caution until the file itself has been scanned.</p></div></section>
+<section class="panel" id="live"><header><h2>Live details</h2></header>
+  <table class="stack"><thead><tr><th>Indicator</th><th>What is shown</th></tr></thead><tbody>
+    <tr><td class="value"><strong>Domain</strong></td><td data-label="Shown">Registration and age, DNS and email records, certificate, hosting network and location, related names</td></tr>
+    <tr><td class="value"><strong>IP address</strong></td><td data-label="Shown">Location, network, owner, reverse DNS, abuse contact, Tor status</td></tr>
+    <tr><td class="value"><strong>URL</strong></td><td data-label="Shown">The parts of the link and warning signs in it, and everything shown for its domain. The page itself is never opened.</td></tr>
+    <tr><td class="value"><strong>File hash</strong></td><td data-label="Shown">File name, size and software package, if the file is in the public list of known files</td></tr>
   </tbody></table></section>
 <section class="panel" id="reports"><header><h2>Report a threat</h2></header><div class="body">
   <ol><li>Select <a href="{% url 'report_add' %}">New report</a>, or "Create threat report" below any lookup.</li><li>Describe how it was found, who was affected and any action taken.</li><li>An administrator reviews the report, and you receive an alert with the decision.</li><li>Approved reports are shared with all users and applied to every later lookup.</li></ol></div></section>
@@ -37,6 +46,6 @@
   </tbody></table></section>
 {% endif %}
 </div>
-<nav class="panel toc" aria-label="On this page"><header><h2>On this page</h2></header><div class="body"><a href="#lookup">Look up an indicator</a><a href="#results">Interpret the verdict</a><a href="#reports">Report a threat</a><a href="#log">Search past activity</a>{% if user.is_staff %}<a href="#setup">Initial configuration</a><a href="#daily">Daily operations</a><a href="#sources">External sources and MISP</a>{% endif %}</div></nav>
+<nav class="panel toc" aria-label="On this page"><header><h2>On this page</h2></header><div class="body"><a href="#lookup">Look up an indicator</a><a href="#results">Interpret the verdict</a><a href="#live">Live details</a><a href="#reports">Report a threat</a><a href="#log">Search past activity</a>{% if user.is_staff %}<a href="#setup">Initial configuration</a><a href="#daily">Daily operations</a><a href="#sources">External sources and MISP</a>{% endif %}</div></nav>
 </div>
 {% endblock %}

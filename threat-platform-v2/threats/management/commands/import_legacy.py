@@ -84,7 +84,7 @@ class Command(BaseCommand):
                 user=None if login else users.get(username), username=username or '',
                 indicator_type='' if login else kind_of(visited),
                 indicator='' if login else visited or '',
-                verdict='' if login else VERDICTS.get(classification, Event.Verdict.UNVERIFIED),
+                verdict='' if login else VERDICTS.get(classification, Event.Verdict.CAUTION),
                 source='' if login else 'Original app',
                 detail=(f'From {visited}' if login else classification or '')[:255],
                 imported=True, created_at=when))

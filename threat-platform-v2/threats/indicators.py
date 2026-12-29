@@ -68,7 +68,7 @@ def parse(text):
 
 def host_of(url):
     """Return (type, value) for the host of a normalised web address."""
-    return normalize_host(urlsplit(url).hostname)
+    return normalize_host(urlsplit(url).hostname or '')
 
 
 def strip_www(domain):

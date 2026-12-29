@@ -1,6 +1,6 @@
 (() => {
   const VERDICTS = [
-    ['malicious', 'Malicious'], ['suspicious', 'Suspicious'], ['unverified', 'Unverified'], ['safe', 'Safe'],
+    ['malicious', 'Malicious'], ['suspicious', 'Suspicious'], ['caution', 'Caution'], ['low', 'Low risk'], ['safe', 'Safe'],
   ];
   const DETECTIONS = VERDICTS.slice(0, 2);
   const number = (n) => n.toLocaleString('en');

@@ -21,6 +21,7 @@ class Result:
     source: str
     detail: str
     findings: list = field(default_factory=list)
+    event: Event | None = None  # The log entry, once the lookup is recorded.
 
 
 def find_rule(kind, value):
@@ -67,7 +68,7 @@ def combine(findings):
     clean = next((f for f in findings if f.score is not None), None)
     if clean:
         return Verdict.SAFE, 0, clean
-    return Verdict.UNVERIFIED, None, None
+    return Verdict.CAUTION, None, None
 
 
 def check(text):
@@ -84,7 +85,7 @@ def check(text):
 
     lookup = strip_www(value) if kind == IndicatorType.DOMAIN else value
     findings += sources.ask_all(kind, lookup)
-    if kind == IndicatorType.URL and combine(findings)[0] in (Verdict.SAFE, Verdict.UNVERIFIED):
+    if kind == IndicatorType.URL and combine(findings)[0] in (Verdict.SAFE, Verdict.CAUTION):
         # Nothing bad on the page itself, so see whether its site is known to be bad.
         host_kind, host = host_of(value)
         about_host = local_findings(host_kind, host)
@@ -97,7 +98,7 @@ def check(text):
     if deciding:
         return Result(kind, value, verdict, score, deciding.source, deciding.detail, findings)
     if not sources.configured():
-        detail = 'No match in your threat feeds, reports or lists. External sources are not configured.'
+        detail = 'No match in your threat feeds, reports or lists.'
     elif any(not f.answered for f in findings):
         detail = 'Not enough sources responded to reach a verdict. Try again later.'
     else:

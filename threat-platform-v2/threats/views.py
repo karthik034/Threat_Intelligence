@@ -1,5 +1,6 @@
 from functools import wraps
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import SetPasswordForm
@@ -13,7 +14,7 @@ from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from . import exports, feeds, sources, stats
+from . import assess, details, exports, feeds, sources, stats
 from .activity import record_check, submit_report
 from .alerts import notify
 from .api import create_key
@@ -26,6 +27,7 @@ from .indicators import strip_www
 from .models import Event, Feed, IndicatorType, Report, Rule, User
 from .network import client_ip
 from .queries import filter_events, visible_reports
+from .related import related
 
 
 def admin_required(view):
@@ -48,19 +50,43 @@ def guide(request):
     return render(request, 'threats/guide.html')
 
 
+def live_details(event):
+    """What to show below a verdict. The first answer may still have sections that are being fetched."""
+    sections = details.collect(event.indicator_type, event.indicator)
+    pending = details.is_pending(sections)
+    undecided = details.is_undecided(sections)
+    context = {'event': event, 'sections': sections, 'pending': pending, 'undecided': undecided}
+    if not undecided:
+        if sections:
+            context['assessment'] = assess.finish(event, sections)
+        context['related'] = related(
+            event.indicator_type, event.indicator, {a for section in sections for a in section.addresses})
+    return context
+
+
+@login_required
+def check_details(request, pk):
+    """The details below a verdict. The page asks again until nothing is pending."""
+    event = get_object_or_404(Event, pk=pk, kind=Event.Kind.CHECK, imported=False)
+    return render(request, 'threats/_details.html', {**live_details(event), 'fresh': True})
+
+
 @login_required
 def check(request):
     feeds.update_if_due()
     form = CheckForm(request.POST or None)
-    context = {'form': form, 'now': timezone.now()}
+    context = {'form': form, 'now': timezone.now(), 'live': settings.LIVE_DETAILS, 'outside': sources.configured()}
     if request.method == 'POST' and form.is_valid():
         kind, value = form.cleaned_data['indicator']
         result = record_check(request.user, value, client_ip(request))
-        context |= {'result': result, 'reports': find_reports(kind, value)}
+        context |= {'result': result, 'reports': find_reports(kind, value), **live_details(result.event)}
         if kind != IndicatorType.HASH and result.verdict == Event.Verdict.SAFE:
             host = f'[{value}]' if ':' in value else value
             context['link'] = value if kind == IndicatorType.URL else f'https://{host}'
-    context['recent'] = request.user.event_set.filter(kind=Event.Kind.CHECK)[:8]
+    recent = request.user.event_set.filter(kind=Event.Kind.CHECK)
+    if 'event' in context:  # Already shown above.
+        recent = recent.exclude(pk=context['event'].pk)
+    context['recent'] = recent[:8]
     return render(request, 'threats/check.html', context)
 
 

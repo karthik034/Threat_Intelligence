@@ -10,7 +10,7 @@ from django.http import JsonResponse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 
-from . import stats
+from . import assess, details, stats
 from .activity import record_check, submit_report
 from .forms import CheckForm, LogFilterForm, ReportForm
 from .models import ApiKey, Event, Report, Rule
@@ -18,6 +18,7 @@ from .network import client_ip
 from .queries import filter_events, visible_reports
 
 REQUESTS_PER_MINUTE = 60
+DETAILS_SECONDS = 12
 
 
 def digest(key):
@@ -95,10 +96,21 @@ def check(request, data):
     if not form.is_valid():
         return error('The indicator is not valid.', 400, fields=form.errors)
     result = record_check(request.user, form.cleaned_data['indicator'][1], client_ip(request))
+    event = result.event
+    # Wait a little for the live details. Whatever is still missing then has the status "pending".
+    sections = details.wait(event.indicator_type, event.indicator, DETAILS_SECONDS)
+    complete = not details.is_pending(sections)
+    assessment = assess.finish(event, sections) if sections and not details.is_undecided(sections) else None
     return JsonResponse({
-        'indicator': result.value, 'type': result.kind, 'verdict': result.verdict, 'score': result.score,
-        'source': result.source, 'detail': result.detail,
-        'findings': [{'source': f.source, 'score': f.score, 'detail': f.detail} for f in result.findings]})
+        'indicator': result.value, 'type': result.kind, 'verdict': event.verdict, 'score': event.score,
+        'source': event.source, 'detail': event.detail,
+        'findings': [{'source': f.source, 'score': f.score, 'detail': f.detail} for f in result.findings],
+        'complete': complete,
+        'assessment': assessment and {
+            'warnings': assessment.warnings, 'in_favour': assessment.good, 'not_checked': assessment.unknown,
+            'advice': assessment.advice},
+        'details': {s.key: {'title': s.title, 'source': s.source, 'status': s.status, 'message': s.message,
+                            'fetched_at': s.fetched_at, 'values': dict(s.rows)} for s in sections}})
 
 
 @endpoint('GET', 'POST')

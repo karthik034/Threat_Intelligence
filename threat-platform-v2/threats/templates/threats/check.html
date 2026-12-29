@@ -8,10 +8,10 @@
     <label for="id_indicator">Indicator</label>
     <div><input id="id_indicator" name="indicator" type="text" value="{{ form.indicator.value|default:'' }}" placeholder="example.com, 203.0.113.9, https://example.com/login" maxlength="3000" autocomplete="off" autocapitalize="none" spellcheck="false" required{% if not result %} autofocus{% endif %}{% if form.indicator.errors %} aria-invalid="true" aria-describedby="error"{% endif %}><button>Look up</button></div>
     {% for error in form.indicator.errors %}<p class="error" id="error">{{ error }}</p>{% endfor %}
-    <p class="muted">Lookups are visible to all users, and are sent to external services if your administrator has configured any. Do not enter confidential links.</p>
+    <p class="muted">Lookups are visible to all users. {% if live %}The domain, IP address or hash is sent to public registries and DNS to fetch live details. {% endif %}{% if outside %}The full indicator is also sent to {{ outside|join:', ' }}. {% endif %}Do not enter confidential links.</p>
   </form>
 </section>
-{% if result %}{% include 'threats/_verdict.html' %}{% endif %}
+{% if result %}{% include 'threats/_verdict.html' %}{% include 'threats/_details.html' %}{% endif %}
 {% if recent %}
 <section class="panel" id="recent">
   <header><h2>Your recent lookups</h2><a href="{% url 'log' %}?q={{ user.username|urlencode }}">View all</a></header>

@@ -18,4 +18,4 @@ if [ $# -gt 0 ]; then
 fi
 python manage.py setup
 # One process, because feed updates, the API limit and cached lookups share its memory.
-exec gunicorn config.wsgi --bind "0.0.0.0:${PORT:-8000}" --workers 1 --threads 8 --timeout 120 --access-logfile -
+exec gunicorn config.wsgi --bind "0.0.0.0:${PORT:-8000}" --workers 1 --threads 16 --timeout 120 --access-logfile -

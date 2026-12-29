@@ -48,8 +48,11 @@ class Event(models.Model):
     class Verdict(models.TextChoices):
         MALICIOUS = 'malicious', 'Malicious'
         SUSPICIOUS = 'suspicious', 'Suspicious'
+        # Nobody lists it, and there is not enough evidence either way.
+        CAUTION = 'caution', 'Caution'
+        # Nobody lists it, and the live details look normal.
+        LOW = 'low', 'Low risk'
         SAFE = 'safe', 'Safe'
-        UNVERIFIED = 'unverified', 'Unverified'
 
     kind = models.CharField(max_length=20, choices=Kind.choices)
     user = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL)

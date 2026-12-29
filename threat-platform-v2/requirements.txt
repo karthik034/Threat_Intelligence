@@ -1,11 +1,15 @@
-Django>=5.2,<5.3
-PyMySQL>=1.1,<2
+cryptography>=45
 dj-database-url>=2.2,<4
+Django>=5.2,<5.3
+dnspython>=2.7,<3
 gunicorn>=23,<26; sys_platform != "win32"
+maxminddb>=2.6,<4
 psycopg[binary]>=3.2,<4
 pymisp>=2.5,<4
+PyMySQL>=1.1,<2
 python-dotenv>=1.0,<2
 requests>=2.32,<3
 stix2>=3.0,<4
+tldextract>=5.3,<6
 tzdata>=2024.1
 whitenoise>=6.7,<7
