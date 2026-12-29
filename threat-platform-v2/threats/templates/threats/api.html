@@ -6,11 +6,11 @@
 {% if new_key %}<section class="panel info" role="status"><header><h2>API key created</h2></header><div class="body"><p>Copy this key now. It will not be shown again.</p><p class="copy"><code id="new-key">{{ new_key }}</code><button type="button" class="second" data-copy="new-key">{% icon 'copy' %}<span>Copy</span></button></p></div></section>{% endif %}
 <section class="panel">
   <header><h2>API keys</h2></header>
-  <form method="post" class="add body">{% csrf_token %}{{ form.as_div }}<button>Create key</button></form>
+  <form method="post" class="add body" data-busy="Creating">{% csrf_token %}{{ form.as_div }}<button>Create key</button></form>
   {% if keys %}<div class="scroll"><table class="stack">
-    <thead><tr><th>Name</th><th>Prefix</th><th>Created</th><th>Last used</th><th><span class="hidden">Actions</span></th></tr></thead>
+    <thead><tr><th scope="col">Name</th><th scope="col">Prefix</th><th scope="col">Created</th><th scope="col">Last used</th><th scope="col"><span class="hidden">Actions</span></th></tr></thead>
     <tbody>{% for key in keys %}<tr><td class="value"><strong>{{ key.name }}</strong></td><td data-label="Prefix"><code>{{ key.hint }}</code></td><td data-label="Created" class="date">{{ key.created_at|date:"j M Y" }}</td><td data-label="Last used" class="date">{{ key.last_used_at|date:"j M Y, H:i"|default:"Never" }}</td><td class="end"><form method="post" action="{% url 'api_key_delete' key.pk %}" data-confirm="Revoke the API key {{ key.name }}? Clients that use it will lose access." data-confirm-button="Revoke">{% csrf_token %}<button class="quiet danger" aria-label="Revoke {{ key.name }}">Revoke</button></form></td></tr>{% endfor %}</tbody>
-  </table></div>{% endif %}
+  </table></div>{% else %}{% include 'threats/_empty.html' with symbol='key' title='No API keys' text='Create one for each tool that connects, so you can revoke them separately.' %}{% endif %}
 </section>
 <section class="panel">
   <header><h2>Reference</h2></header>
@@ -22,13 +22,13 @@
   -H "Content-Type: application/json" \
   -d '{"indicator": "example.com"}'</code></pre><button type="button" class="second" data-copy="example">{% icon 'copy' %}<span>Copy</span></button></div>
   </div>
-  <table class="stack"><thead><tr><th>Endpoint</th><th>Description</th><th>Parameters</th></tr></thead><tbody>
+  <table class="stack"><thead><tr><th scope="col">Endpoint</th><th scope="col">Description</th><th scope="col">Parameters</th></tr></thead><tbody>
     <tr><td class="value"><code>POST check</code></td><td data-label="Description">Look up an indicator</td><td data-label="Parameters"><code>indicator</code></td></tr>
     <tr><td class="value"><code>GET reports</code></td><td data-label="Description">List threat reports</td><td data-label="Parameters"><code>page</code></td></tr>
     <tr><td class="value"><code>POST reports</code></td><td data-label="Description">Submit a threat report</td><td data-label="Parameters"><code>indicator, title, description, severity, tags</code></td></tr>
     <tr><td class="value"><code>GET log</code></td><td data-label="Description">List lookup activity</td><td data-label="Parameters"><code>q, verdict, kind, source, start, end, page</code></td></tr>
     <tr><td class="value"><code>GET indicators</code></td><td data-label="Description">Blocklist entries and approved reports, for firewalls and SIEM tools</td><td data-label="Parameters"><code>page</code></td></tr>
-    <tr><td class="value"><code>GET stats</code></td><td data-label="Description">Dashboard figures, administrators only</td><td data-label="Parameters"><code>days</code> (7, 30 or 90)</td></tr>
+    <tr><td class="value"><code>GET stats</code></td><td data-label="Description">Dashboard figures, administrators only</td><td data-label="Parameters"><span><code>days</code> (7, 30 or 90)</span></td></tr>
   </tbody></table>
 </section>
 {% endblock %}

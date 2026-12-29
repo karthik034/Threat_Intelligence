@@ -1,5 +1,6 @@
 """What this platform already knows around an indicator: feeds, reports and earlier lookups."""
 from django.db.models import Count, Max, Min
+from django.urls import reverse
 
 from . import feeds
 from .checker import find_reports
@@ -25,3 +26,44 @@ def related(kind, value, addresses=()):
         'matches': matches[:LIMIT], 'reports': find_reports(kind, value)[:LIMIT],
         'others': others[:LIMIT], 'other_count': others.count() if campaigns else 0, 'seen': seen,
     }
+
+
+GRAPH_LIMIT = 6
+
+
+def graph(kind, value, found, addresses=()):
+    """Nodes and lines for the relationship graph, or None when nothing is connected to the indicator."""
+    nodes, lines = [{'id': 'centre', 'column': 'centre', 'label': value, 'icon': kind}], []
+
+    def add(key, column, label, icon, **extra):
+        if all(node['id'] != key for node in nodes):
+            if sum(node['column'] == column for node in nodes) >= GRAPH_LIMIT:
+                return False
+            nodes.append({'id': key, 'column': column, 'label': label, 'icon': icon, **extra})
+        return True
+
+    def join(start, end):
+        if [start, end] not in lines:
+            lines.append([start, end])
+
+    if kind == IndicatorType.URL:
+        host_kind, host = host_of(value)
+        if add(host, 'network', host, host_kind, look=host):
+            join('centre', host)
+    for address in addresses:
+        if add(address, 'network', address, IndicatorType.IP.value, look=address):
+            join('centre', address)
+    known = {node['id'] for node in nodes}
+    for entry in found['matches']:
+        key = f'event-{entry.event_id}' if entry.event_id else f'feed-{entry.feed_id}'
+        label = entry.event.title if entry.event else entry.feed.name
+        if add(key, 'threats', label, 'feed', detail=entry.feed.name, url=reverse('feed', args=[entry.feed_id])):
+            join(entry.value if entry.value in known else 'centre', key)
+    for report in found['reports']:
+        if add(f'report-{report.pk}', 'threats', report.title, 'flag', detail=report.reference,
+               url=reverse('report', args=[report.pk])):
+            join('centre', f'report-{report.pk}')
+    for entry in found['others']:
+        if add(entry.value, 'campaign', entry.value, entry.indicator_type, look=entry.value):
+            join(f'event-{entry.event_id}', entry.value)
+    return {'nodes': nodes, 'lines': lines} if len(nodes) > 1 else None

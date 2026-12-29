@@ -5,13 +5,13 @@
 <header class="head"><div><h1>Failed sign-ins</h1><p>Repeated attempts can indicate password guessing. An account is locked for 15 minutes, per IP address, after 5 failed attempts.</p></div></header>
 <section class="panel">
 {% if page.paginator.count %}
-<div class="scroll"><table class="stack">
-  <thead><tr><th>Username</th><th>IP address</th><th>Time</th></tr></thead>
+<div class="scroll tall"><table class="stack">
+  <thead><tr>{% sort_head 'user' 'Username' %}{% sort_head 'address' 'IP address' %}{% sort_head 'time' 'Time' '' '-' %}</tr></thead>
   <tbody>
-  {% for event in page %}<tr><td class="value"><strong>{{ event.username|default:"Not provided" }}</strong></td><td data-label="IP address">{{ event.ip_address|default:"Unknown" }}</td><td data-label="Time" class="date">{{ event.created_at|date:"j M Y, H:i" }}</td></tr>{% endfor %}
+  {% for event in page %}<tr><td class="value"><strong>{{ event.username|default:"Not provided" }}</strong></td><td data-label="IP address"><span class="mono">{{ event.ip_address|default:"Unknown" }}</span></td><td data-label="Time" class="date">{{ event.created_at|date:"j M Y, H:i:s" }}</td></tr>{% endfor %}
   </tbody>
 </table></div>
 {% include 'threats/_pages.html' %}
-{% else %}{% include 'threats/_empty.html' with symbol='user-x' title='No failed sign-ins' text='Unsuccessful sign-in attempts are listed here.' %}{% endif %}
+{% else %}{% include 'threats/_empty.html' with symbol='shield-check' title='No failed sign-ins' text='Unsuccessful sign-in attempts are listed here, with the address they came from.' %}{% endif %}
 </section>
 {% endblock %}

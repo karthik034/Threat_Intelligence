@@ -8,17 +8,18 @@
 </header>
 <section class="panel">
   <div class="bar">
-    <nav class="tabs" aria-label="Status"><a href="?q={{ q|urlencode }}"{% if not status %} aria-current="true"{% endif %}>All</a>{% for value, label in statuses %}<a href="?status={{ value }}&amp;q={{ q|urlencode }}"{% if value == status %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}</nav>
-    <form class="find" method="get" role="search">{% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}{% icon 'search' %}<label class="hidden" for="q">Search reports</label><input id="q" name="q" type="search" value="{{ q }}" placeholder="Search reports"></form>
+    <nav class="tabs" aria-label="Status"><a href="?q={{ q|urlencode }}&amp;severity={{ severity }}"{% if not status %} aria-current="true"{% endif %}>All</a>{% for value, label in statuses %}<a href="?status={{ value }}&amp;q={{ q|urlencode }}&amp;severity={{ severity }}"{% if value == status %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}</nav>
+    <form class="search-row" method="get" role="search">{% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}<label class="hidden" for="severity">Severity</label><select id="severity" name="severity" data-send><option value="">All severities</option>{% for value, label in severities %}<option value="{{ value }}"{% if value == severity %} selected{% endif %}>{{ label }}</option>{% endfor %}</select><div class="find">{% icon 'search' %}<label class="hidden" for="q">Search reports</label><input id="q" name="q" type="search" value="{{ q }}" placeholder="Search reports"></div></form>
   </div>
   {% if page.paginator.count %}
   <div class="scroll"><table class="stack">
-    <thead><tr><th>Report</th><th>Indicator</th><th>Severity</th><th>Status</th><th>Reported by</th><th>Date</th></tr></thead>
+    <thead><tr>{% sort_head 'title' 'Report' %}{% sort_head 'severity' 'Severity' '' '-' %}{% sort_head 'status' 'Status' %}{% sort_head 'indicator' 'Indicator' %}<th scope="col">Reported by</th>{% sort_head 'date' 'Date' '' '-' %}</tr></thead>
     <tbody>
-    {% for report in page %}<tr><td class="value"><a href="{% url 'report' report.pk %}">{{ report.title }}</a><small>{{ report.reference }}</small></td><td data-label="Indicator">{{ report.indicator|truncatechars:34 }}</td><td data-label="Severity"><span class="severity {{ report.severity }}">{{ report.get_severity_display }}</span></td><td data-label="Status"><span class="state {{ report.status }}">{{ report.get_status_display }}</span></td><td data-label="Reported by">{{ report.reported_by.username|default:"Removed user" }}</td><td data-label="Date" class="date">{{ report.created_at|date:"j M Y" }}</td></tr>{% endfor %}
+    {% for report in page %}<tr data-open><td class="value"><a href="{% url 'report' report.pk %}">{{ report.title }}</a><small>{{ report.reference }}</small></td><td data-label="Severity">{% severity_tag report.severity report.get_severity_display %}</td><td data-label="Status">{% state_tag report.status report.get_status_display %}</td><td data-label="Indicator"><span class="mono">{{ report.indicator|truncatechars:40 }}</span></td><td data-label="Reported by">{{ report.reported_by.username|default:"Removed user" }}</td><td data-label="Date" class="date">{{ report.created_at|date:"j M Y" }}</td></tr>{% endfor %}
     </tbody>
   </table></div>
   {% include 'threats/_pages.html' %}
-  {% else %}{% include 'threats/_empty.html' with symbol='flag' title='No reports found' text='Reports that match the selected status and search are listed here.' %}{% endif %}
+  {% elif q or status or severity %}{% url 'reports' as all %}{% include 'threats/_empty.html' with symbol='flag' title='No matching reports' text='No report fits this status, severity and search.' link=all action='Show all reports' %}
+  {% else %}{% url 'report_add' as start %}{% include 'threats/_empty.html' with symbol='flag' title='No reports yet' text='Report something suspicious you received. After review, it protects everyone who looks it up.' link=start action='Write the first report' %}{% endif %}
 </section>
 {% endblock %}

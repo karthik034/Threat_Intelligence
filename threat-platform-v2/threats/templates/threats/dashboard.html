@@ -1,48 +1,60 @@
 {% extends 'base.html' %}
-{% load humanize static ui %}
+{% load humanize ui %}
 {% block title %}Dashboard{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{% asset 'dashboard.css' %}">{% endblock %}
 {% block content %}
 <header class="head">
   <div><h1>Dashboard</h1><p>Lookup activity, detections and reports across the organisation.</p></div>
+  <div class="status"><p class="sync" id="sync"><i class="light"></i><span></span></p>
   <div class="ranges" role="group" aria-label="Period">
     <button type="button" data-days="7">7 days</button><button type="button" data-days="30">30 days</button><button type="button" data-days="90">90 days</button>
-  </div>
+  </div></div>
 </header>
 <div id="dashboard" data-url="{% url 'dashboard_data' %}" data-log="{% url 'log' %}" data-report="{% url 'reports' %}">
-  <div class="kpis">
-    <a class="panel" href="{% url 'log' %}"><span>Indicator lookups</span><strong data-stat="total">0</strong><small data-change="total"></small><i data-spark="total"></i></a>
-    <a class="panel" href="{% url 'log' %}?verdict=malicious"><span>Malicious detections</span><strong data-stat="malicious">0</strong><small data-change="malicious"></small><i data-spark="malicious"></i></a>
-    <a class="panel" href="{% url 'failed_logins' %}"><span>Failed sign-ins</span><strong data-stat="failed_logins">0</strong><small data-change="failed_logins"></small><i data-spark="failed_logins"></i></a>
-    <a class="panel" href="{% url 'reports' %}?status=pending"><span>Reports pending review</span><strong data-stat="pending_reports">0</strong><small>Across all dates</small></a>
+  <div class="panel kpis">
+    <a href="{% url 'log' %}"><span>{% icon 'search' %}Indicator lookups</span><strong data-stat="total">0</strong><small data-change="total"></small><i data-spark="total"></i></a>
+    <a class="malicious" href="{% url 'log' %}?verdict=malicious"><span>{% icon 'octagon' %}Malicious</span><strong data-stat="malicious">0</strong><small data-change="malicious"></small><i data-spark="malicious"></i></a>
+    <a class="suspicious" href="{% url 'log' %}?verdict=suspicious"><span>{% icon 'warning' %}Suspicious</span><strong data-stat="suspicious">0</strong><small data-share></small><i data-spark="suspicious"></i></a>
+    <a href="{% url 'failed_logins' %}"><span>{% icon 'user-x' %}Failed sign-ins</span><strong data-stat="failed_logins">0</strong><small data-change="failed_logins"></small><i data-spark="failed_logins"></i></a>
+    <a href="{% url 'reports' %}?status=pending"><span>{% icon 'clock' %}Reports to review</span><strong data-stat="pending_reports">0</strong><small data-oldest></small></a>
   </div>
   <div class="board">
     <section class="panel wide">
-      <header><h2>Detections over time</h2><ul class="legend"><li><i class="key malicious"></i>Malicious</li><li><i class="key suspicious"></i>Suspicious</li></ul></header>
+      <header><h2>Detections over time</h2><div class="legend" role="group" aria-label="Show in the chart"><button type="button" data-series="malicious" aria-pressed="true"><i class="key malicious"></i>Malicious</button><button type="button" data-series="suspicious" aria-pressed="true"><i class="key suspicious"></i>Suspicious</button></div></header>
       <div class="body"><div class="plot" id="timeline"></div>
-      <details><summary>View as table</summary><div class="scroll" id="timeline-table"></div></details></div>
+      <details class="more"><summary>View as table</summary><div class="scroll" id="timeline-table"></div></details></div>
     </section>
     <section class="panel"><header><h2>Lookups by verdict</h2></header><div class="body bars" id="verdicts"></div></section>
     <section class="panel wide">
-      <header><h2>Recent malicious detections</h2><a href="{% url 'log' %}?verdict=malicious">View all</a></header>
-      <table class="stack"><thead><tr><th>Indicator</th><th>Type</th><th class="number">Score</th><th>Source</th><th>User</th><th>Time</th></tr></thead><tbody id="latest"></tbody></table>
+      <header><h2>Latest malicious detections</h2><a href="{% url 'log' %}?verdict=malicious">View all</a></header>
+      <div class="scroll"><table class="stack brief clip"><thead><tr><th scope="col">Indicator</th><th scope="col">Type</th><th scope="col" class="number">Score</th><th scope="col">Source</th><th scope="col">User</th><th scope="col">Time</th></tr></thead><tbody id="latest"></tbody></table></div>
     </section>
     <section class="panel">
-      <header><h2>Pending review</h2><a href="{% url 'reports' %}?status=pending">View all</a></header>
+      <header><h2>Waiting for review</h2><a href="{% url 'reports' %}?status=pending">View all</a></header>
       <ul class="body rows" id="pending"></ul>
+    </section>
+    <section class="panel half">
+      <header><h2>Threats met most often</h2><span class="muted">Malicious and suspicious</span></header>
+      <div class="scroll"><table class="stack brief clip"><thead><tr><th scope="col">Indicator</th><th scope="col">Verdict</th><th scope="col" class="number">Lookups</th><th scope="col" class="number">Users</th></tr></thead><tbody id="top"></tbody></table></div>
+    </section>
+    <section class="panel half">
+      <header><h2>Lookups by hour</h2><span class="muted" id="hours-most"></span></header>
+      <div class="body"><div class="heat" id="hours"></div><p class="heat-key heat">Fewer <svg viewBox="0 0 92 12" aria-hidden="true"><rect width="16" height="12" rx="2"/><rect class="h1" x="19" width="16" height="12" rx="2"/><rect class="h2" x="38" width="16" height="12" rx="2"/><rect class="h3" x="57" width="16" height="12" rx="2"/><rect class="h4" x="76" width="16" height="12" rx="2"/></svg> More</p></div>
     </section>
     <section class="panel"><header><h2>Detections by source</h2></header><div class="body bars" id="sources"></div></section>
     <section class="panel"><header><h2>Lookups by indicator type</h2></header><div class="body bars" id="types"></div></section>
-    <section class="panel">
-      <header><h2>Intelligence sources</h2><a href="{% url 'feeds' %}">Manage</a></header>
-      <ul class="body rows">
-        {% for feed in feeds %}<li><div><strong>{{ feed.name }}</strong><span>{{ feed.entry_count|intcomma }} indicators</span></div><span class="state {% if feed.error %}rejected{% elif feed.updated_at %}approved{% endif %}">{% if feed.error %}Error{% elif feed.updated_at %}Active{% else %}Pending{% endif %}</span></li>
+    <section class="panel"><header><h2>Reports by severity</h2></header><div class="body bars" id="severities"></div></section>
+    <section class="panel full">
+      <header><h2>Intelligence sources</h2><span class="muted">{{ entries|intcomma }} indicators in use</span><a href="{% url 'feeds' %}">Manage</a></header>
+      <ul class="sources">
+        {% for feed in feeds %}<li><div><strong>{{ feed.name }}</strong><small>{{ feed.entry_count|intcomma }} indicators{% if feed.updated_at %}, updated {{ feed.updated_at|naturaltime }}{% endif %}</small></div>{% if feed.error %}{% state_tag 'failed' 'Error' %}{% elif feed.updated_at %}{% state_tag 'approved' 'Active' %}{% else %}{% state_tag 'pending' 'Waiting' %}{% endif %}</li>
         {% empty %}<li class="muted">No threat feeds are enabled.</li>{% endfor %}
-        {% for source in sources %}<li><div><strong>{{ source }}</strong><span>External service</span></div><span class="state approved">Configured</span></li>{% endfor %}
+        {% for source in sources %}<li><div><strong>{{ source }}</strong><small>External service</small></div>{% state_tag 'approved' 'Configured' %}</li>{% endfor %}
       </ul>
     </section>
   </div>
 </div>
 {{ data|json_script:"dashboard-data" }}
 <div class="tip" id="tip" role="status" hidden></div>
-<script src="{% static 'threats/dashboard.js' %}" defer></script>
 {% endblock %}
+{% block scripts %}<script src="{% asset 'dashboard.js' %}" defer></script>{% endblock %}

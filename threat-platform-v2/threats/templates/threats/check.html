@@ -6,7 +6,7 @@
 <section class="panel console">
   <form method="post" data-busy="Checking">{% csrf_token %}
     <label for="id_indicator">Indicator</label>
-    <div><input id="id_indicator" name="indicator" type="text" value="{{ form.indicator.value|default:'' }}" placeholder="example.com, 203.0.113.9, https://example.com/login" maxlength="3000" autocomplete="off" autocapitalize="none" spellcheck="false" required{% if not result %} autofocus{% endif %}{% if form.indicator.errors %} aria-invalid="true" aria-describedby="error"{% endif %}><button>Look up</button></div>
+    <div>{% icon 'search' %}<input id="id_indicator" name="indicator" type="text" value="{{ form.indicator.value|default:'' }}" placeholder="example.com, 203.0.113.9 or https://example.com/login" maxlength="3000" autocomplete="off" autocapitalize="none" spellcheck="false" required{% if not result %} autofocus{% endif %}{% if form.indicator.errors %} aria-invalid="true" aria-describedby="error"{% endif %}><button>Look up</button></div>
     {% for error in form.indicator.errors %}<p class="error" id="error">{{ error }}</p>{% endfor %}
     <p class="muted">Lookups are visible to all users. {% if live %}The domain, IP address or hash is sent to public registries and DNS to fetch live details. {% endif %}{% if outside %}The full indicator is also sent to {{ outside|join:', ' }}. {% endif %}Do not enter confidential links.</p>
   </form>
@@ -15,9 +15,12 @@
 {% if recent %}
 <section class="panel" id="recent">
   <header><h2>Your recent lookups</h2><a href="{% url 'log' %}?q={{ user.username|urlencode }}">View all</a></header>
-  <table class="stack"><thead><tr><th>Indicator</th><th>Type</th><th>Verdict</th><th class="number">Score</th><th>Source</th><th>Time</th></tr></thead><tbody>
-  {% for event in recent %}<tr><td class="value"><strong>{{ event.indicator|truncatechars:90 }}</strong></td><td data-label="Type">{{ event.get_indicator_type_display }}</td><td data-label="Verdict"><span class="tag {{ event.verdict }}">{{ event.get_verdict_display }}</span></td><td data-label="Score" class="number">{{ event.score }}</td><td data-label="Source">{{ event.source }}</td><td data-label="Time" class="date">{{ event.created_at|date:"j M Y, H:i" }}</td></tr>{% endfor %}
+  <table class="stack brief"><thead><tr><th scope="col">Indicator</th><th scope="col">Type</th><th scope="col">Verdict</th><th scope="col" class="number">Score</th><th scope="col">Source</th><th scope="col">Time</th></tr></thead><tbody>
+  {% for event in recent %}<tr data-open><td class="value"><a class="mono" href="{% url 'event' event.pk %}" data-drawer>{{ event.indicator|truncatechars:90 }}</a></td><td data-label="Type"><span class="typed">{% type_icon event.indicator_type %}{{ event.get_indicator_type_display }}</span></td><td data-label="Verdict">{% verdict_tag event.verdict event.get_verdict_display %}</td><td data-label="Score" class="number">{% meter event.score event.verdict %}</td><td data-label="Source">{{ event.source }}</td><td data-label="Time" class="date">{{ event.created_at|date:"j M Y, H:i" }}</td></tr>{% endfor %}
   </tbody></table>
 </section>
+{% elif not result %}
+<section class="panel">{% include 'threats/_empty.html' with symbol='search' title='No lookups yet' text='Paste something you want to check into the field above. Your own lookups are listed here.' %}</section>
 {% endif %}
 {% endblock %}
+{% block scripts %}<script src="{% asset 'graph.js' %}" defer></script>{% endblock %}

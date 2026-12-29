@@ -44,6 +44,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'threats.middleware.HealthMiddleware',
+    'django.middleware.gzip.GZipMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
@@ -124,6 +125,9 @@ USE_TZ = True
 
 STATIC_URL = '/static/'
 WHITENOISE_USE_FINDERS = True
+if not DEBUG:
+    # Style sheets and scripts are requested by an address that changes with their content, so browsers can keep them.
+    WHITENOISE_MAX_AGE = 365 * 24 * 60 * 60
 
 # Shown in the menu and on the sign-in page.
 ORGANISATION_NAME = env('ORGANISATION_NAME')

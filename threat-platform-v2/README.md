@@ -25,6 +25,15 @@ Settings are in `.env`, which `run.bat` creates. Never share or commit this file
 - `MISP_URL` and `MISP_KEY`: your MISP server and a key for it. The key needs permission to add events if you want to share reports, and to publish if `MISP_PUBLISH` is `True`. By default, shared reports are visible only to your own organisation on that server and are not published.
 - `DB_ENGINE`: `sqlite` needs no setup. For MySQL 8.0.11 or newer, create an empty database called `threat_v2`, set this to `mysql` and fill in the other `DB_` settings.
 
+## Find your way around
+
+- Press Ctrl+K (Cmd+K on a Mac) on any page to look something up, open a page or find a report, a lookup, a feed or a user. You only find what your role can open.
+- Open a lookup in the activity log to see its record in a side panel, with its history and a graph of what it is connected to.
+- Select a column heading to sort. In the activity log you can also choose the columns, and tick rows to copy their indicators.
+- The menu under your name switches between dark and light, and between normal and compact tables. The choice is kept in your browser.
+
+The design lives in `threats/static/threats`. Colours, sizes and timings are set once, in `tokens.css`. There is no build step. The fonts are Inter and JetBrains Mono, both under the SIL Open Font License, which is included next to them.
+
 ## Threat feeds
 
 These public lists are downloaded once a day while the app is running, and need no key. Checks are compared with them on your own computer, so nothing people check is sent out. Turn them on or off, or add your own MISP feed or text list, on the Threat feeds page.

@@ -4,15 +4,15 @@
 {% block content %}
 <header class="head"><div><h1>Threat feeds</h1><p>External intelligence, updated daily and applied to every lookup. Lookups are matched locally and never sent to these providers.</p></div></header>
 <section class="panel">
-<div class="scroll"><table class="stack">
-  <thead><tr><th>Feed</th><th>Status</th><th class="number">Indicators</th><th>Last updated</th><th>Licence</th><th><span class="hidden">Actions</span></th></tr></thead>
+{% if feeds %}<div class="scroll"><table class="stack">
+  <thead><tr><th scope="col">Feed</th><th scope="col">Status</th><th scope="col" class="number">Indicators</th><th scope="col">Last updated</th><th scope="col">Licence</th><th scope="col"><span class="hidden">Actions</span></th></tr></thead>
   <tbody>
-  {% for feed in feeds %}<tr><td class="value"><a href="{% url 'feed' feed.pk %}">{{ feed.name }}</a><small>{{ feed.get_format_display }}</small></td><td data-label="Status"><span><span class="state {% if feed.error and feed.enabled %}rejected{% elif feed.enabled %}approved{% endif %}">{% if not feed.enabled %}Disabled{% elif feed.started_at %}Updating{% elif feed.error %}Error{% else %}Active{% endif %}</span>{% if feed.error and feed.enabled %}<small>{{ feed.error }}</small>{% endif %}</span></td><td data-label="Indicators" class="number">{{ feed.entry_count|intcomma }}</td><td data-label="Last updated" class="date">{{ feed.updated_at|date:"j M Y, H:i"|default:"Never" }}</td><td data-label="Licence">{{ feed.terms|default:"Not specified" }}</td><td class="end"><form method="post" action="{% url 'feed_action' feed.pk %}">{% csrf_token %}{% if feed.enabled %}<button class="quiet" name="action" value="update" aria-label="Update {{ feed.name }}">Update</button><button class="quiet" name="action" value="disable" aria-label="Disable {{ feed.name }}">Disable</button>{% else %}<button class="quiet" name="action" value="enable" aria-label="Enable {{ feed.name }}">Enable</button>{% endif %}</form></td></tr>{% endfor %}
+  {% for feed in feeds %}<tr><td class="value"><a href="{% url 'feed' feed.pk %}">{{ feed.name }}</a><small>{{ feed.get_format_display }}</small></td><td data-label="Status"><span>{% if not feed.enabled %}{% state_tag 'off' 'Disabled' %}{% elif feed.started_at %}{% state_tag 'info' 'Updating' %}{% elif feed.error %}{% state_tag 'failed' 'Error' %}{% elif feed.updated_at %}{% state_tag 'approved' 'Active' %}{% else %}{% state_tag 'pending' 'Waiting' %}{% endif %}{% if feed.error and feed.enabled %}<small>{{ feed.error }}</small>{% endif %}</span></td><td data-label="Indicators" class="number">{{ feed.entry_count|intcomma }}</td><td data-label="Last updated" class="date">{{ feed.updated_at|date:"j M Y, H:i"|default:"Never" }}</td><td data-label="Licence"><small>{{ feed.terms|default:"Not specified" }}</small></td><td class="end"><form method="post" action="{% url 'feed_action' feed.pk %}">{% csrf_token %}{% if feed.enabled %}<button class="quiet" name="action" value="update" aria-label="Update {{ feed.name }}">Update</button><button class="quiet" name="action" value="disable" aria-label="Disable {{ feed.name }}">Disable</button>{% else %}<button class="quiet" name="action" value="enable" aria-label="Enable {{ feed.name }}">Enable</button>{% endif %}</form></td></tr>{% endfor %}
   </tbody>
-</table></div>
+</table></div>{% else %}{% include 'threats/_empty.html' with symbol='feed' title='No threat feeds' text='Add a feed below. Its indicators are applied to every lookup.' %}{% endif %}
 </section>
 <section class="panel form">
   <header><h2>Add a feed</h2></header>
-  <form method="post">{% csrf_token %}<div class="body fields">{{ form.as_div }}</div><footer class="actions"><button>Add feed</button></footer></form>
+  <form method="post" data-busy="Adding">{% csrf_token %}<div class="body fields">{{ form.as_div }}</div><footer class="actions"><button>Add feed</button></footer></form>
 </section>
 {% endblock %}

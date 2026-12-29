@@ -1,5 +1,4 @@
 {% extends 'base.html' %}
-{% load ui %}
 {% block title %}Page not found{% endblock %}
-{% block content %}<div class="empty page">{% icon 'search' %}<h1>Page not found</h1><p>The page does not exist or has been removed.</p><a class="button" href="/">Return to the start page</a></div>{% endblock %}
-{% block outside %}<div class="empty page">{% icon 'search' %}<h1>Page not found</h1><p>The page does not exist or has been removed.</p><a class="button" href="/">Return to the start page</a></div>{% endblock %}
+{% block content %}{% include 'threats/_notice.html' with symbol='search' heading='Page not found' text='The page does not exist or has been removed.' %}{% endblock %}
+{% block outside %}{% include 'threats/_notice.html' with symbol='search' heading='Page not found' text='The page does not exist or has been removed.' %}{% endblock %}

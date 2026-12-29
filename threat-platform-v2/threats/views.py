@@ -1,4 +1,5 @@
 from functools import wraps
+from urllib.parse import urlencode
 
 from django.conf import settings
 from django.contrib import messages
@@ -7,7 +8,7 @@ from django.contrib.auth.forms import SetPasswordForm
 from django.contrib.auth.views import PasswordChangeView
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
-from django.db.models import Count, Q, Sum
+from django.db.models import Case, Count, F, Q, Sum, When
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
@@ -27,7 +28,7 @@ from .indicators import strip_www
 from .models import Event, Feed, IndicatorType, Report, Rule, User
 from .network import client_ip
 from .queries import filter_events, visible_reports
-from .related import related
+from .related import graph, related
 
 
 def admin_required(view):
@@ -59,8 +60,9 @@ def live_details(event):
     if not undecided:
         if sections:
             context['assessment'] = assess.finish(event, sections)
-        context['related'] = related(
-            event.indicator_type, event.indicator, {a for section in sections for a in section.addresses})
+        addresses = list(dict.fromkeys(a for section in sections for a in section.addresses))
+        context['related'] = related(event.indicator_type, event.indicator, addresses)
+        context['graph'] = graph(event.indicator_type, event.indicator, context['related'], addresses)
     return context
 
 
@@ -74,7 +76,8 @@ def check_details(request, pk):
 @login_required
 def check(request):
     feeds.update_if_due()
-    form = CheckForm(request.POST or None)
+    # An address with ?indicator= only fills in the field. Nothing is looked up until the form is sent.
+    form = CheckForm(request.POST or None, initial={'indicator': request.GET.get('indicator', '')})
     context = {'form': form, 'now': timezone.now(), 'live': settings.LIVE_DETAILS, 'outside': sources.configured()}
     if request.method == 'POST' and form.is_valid():
         kind, value = form.cleaned_data['indicator']
@@ -88,6 +91,19 @@ def check(request):
         recent = recent.exclude(pk=context['event'].pk)
     context['recent'] = recent[:8]
     return render(request, 'threats/check.html', context)
+
+
+def in_order(request, items, columns, default):
+    """Sort by the column named in the address, if the page allows it. A minus sign reverses the order."""
+    asked = request.GET.get('sort', '')
+    name = asked.lstrip('-')
+    if name not in columns:
+        asked, name = default, default.lstrip('-')
+    fields = [columns[name]] if isinstance(columns[name], str) else columns[name]
+    request.sorted_by = asked
+    # Empty cells go last either way, whatever the database does by itself.
+    order = [F(field).desc(nulls_last=True) if asked.startswith('-') else F(field).asc(nulls_last=True) for field in fields]
+    return items.order_by(*order, '-pk')
 
 
 def page_of(request, items):
@@ -106,7 +122,53 @@ def filtered_events(request):
 @login_required
 def shared_log(request):
     form, events = filtered_events(request)
-    return render(request, 'threats/log.html', {'form': form, 'page': page_of(request, events)})
+    events = in_order(request, events, {
+        'indicator': 'indicator', 'type': 'indicator_type', 'score': 'score', 'source': 'source',
+        'user': 'username', 'time': 'created_at'}, '-time')
+    names = ('q', 'verdict', 'kind', 'source', 'start', 'end')
+    return render(request, 'threats/log.html', {
+        'form': form, 'page': page_of(request, events), 'filtered': any(request.GET.get(name) for name in names)})
+
+
+@login_required
+def event(request, pk):
+    """One lookup, with everything the platform knows around it. Opens as a page or in the side panel."""
+    item = get_object_or_404(Event, pk=pk, kind=Event.Kind.CHECK)
+    same = Event.objects.filter(
+        kind=Event.Kind.CHECK, indicator_type=item.indicator_type, indicator=item.indicator)
+    found = related(item.indicator_type, item.indicator)
+    return render(request, 'threats/event.html', {
+        'event': item, 'related': found, 'graph': graph(item.indicator_type, item.indicator, found),
+        'reports': find_reports(item.indicator_type, item.indicator),
+        'timeline': same[:8], 'times': same.count()})
+
+
+@login_required
+def search(request):
+    """Results for the command palette. Everyone finds only what their own pages already show them."""
+    query = request.GET.get('q', '').strip()[:200]
+    if len(query) < 2:
+        return JsonResponse({'results': []})
+    results = [{'group': 'Threat reports', 'icon': 'flag', 'label': r.title,
+                'detail': f'{r.reference}, {r.get_status_display().lower()}', 'url': reverse('report', args=[r.pk])}
+               for r in visible_reports(request.user).filter(Q(title__icontains=query) | Q(indicator__icontains=query))[:4]]
+    seen = {}
+    for e in Event.objects.filter(kind=Event.Kind.CHECK, indicator__icontains=query)[:40]:
+        seen.setdefault((e.indicator_type, e.indicator), e)
+    results += [{'group': 'Earlier lookups', 'icon': 'log', 'label': e.indicator,
+                 'detail': f'{e.get_verdict_display()}, {e.score}', 'url': reverse('event', args=[e.pk])}
+                for e in list(seen.values())[:4]]
+    if request.user.is_staff:
+        results += [{'group': 'Lists', 'icon': 'shield', 'label': r.value,
+                     'detail': 'Blocked' if r.action == Rule.Action.BLOCK else 'Allowed',
+                     'url': f'{reverse("rules")}?{urlencode({"q": r.value})}'}
+                    for r in Rule.objects.filter(value__icontains=query).order_by('value')[:3]]
+        results += [{'group': 'Threat feeds', 'icon': 'feed', 'label': f.name, 'detail': f'{f.entry_count:,} indicators',
+                     'url': reverse('feed', args=[f.pk])} for f in Feed.objects.filter(name__icontains=query)[:3]]
+        results += [{'group': 'Users', 'icon': 'users', 'label': u.get_full_name() or u.username, 'detail': u.username,
+                     'url': reverse('employee_edit', args=[u.pk])}
+                    for u in find_people(query).order_by('username')[:3]]
+    return JsonResponse({'results': results})
 
 
 @admin_required
@@ -120,7 +182,8 @@ def log_export(request):
 
 @admin_required
 def failed_logins(request):
-    events = Event.objects.filter(kind=Event.Kind.LOGIN_FAILED)
+    events = in_order(request, Event.objects.filter(kind=Event.Kind.LOGIN_FAILED),
+                      {'user': 'username', 'address': 'ip_address', 'time': 'created_at'}, '-time')
     return render(request, 'threats/failed_logins.html', {'page': page_of(request, events)})
 
 
@@ -138,13 +201,16 @@ def dashboard_data(request):
     return JsonResponse(stats.summary(request.GET.get('days')))
 
 
+def find_people(query):
+    return User.objects.filter(Q(username__icontains=query) | Q(first_name__icontains=query)
+                               | Q(last_name__icontains=query) | Q(department__icontains=query))
+
+
 @admin_required
 def employees(request):
-    people = User.objects.order_by('username')
     query = request.GET.get('q', '').strip()
-    if query:
-        people = people.filter(Q(username__icontains=query) | Q(first_name__icontains=query)
-                               | Q(last_name__icontains=query) | Q(department__icontains=query))
+    people = in_order(request, find_people(query) if query else User.objects.all(), {
+        'user': 'username', 'department': 'department', 'role': 'is_staff', 'signin': 'last_login'}, 'user')
     return render(request, 'threats/employees.html', {'page': page_of(request, people), 'q': query})
 
 
@@ -206,10 +272,13 @@ def employee_password(request, pk):
 
 
 class ChangePassword(PasswordChangeView):
-    template_name = 'threats/form.html'
     success_url = reverse_lazy('home')
     extra_context = {'title': 'Change password', 'button': 'Change password',
                      'intro': 'Choose a password that you do not use for any other service.'}
+
+    def get_template_names(self):
+        # Someone with a temporary password can't open anything else yet, so they get a page without the menu.
+        return ['threats/welcome.html' if self.request.user.must_change_password else 'threats/form.html']
 
     def get_form(self, form_class=None):
         form = short_password_help(super().get_form(form_class))
@@ -236,7 +305,8 @@ def rules(request):
             created_by=request.user)
         messages.success(request, f'{value} was added to the {"blocklist" if rule.action == "block" else "allowlist"}.')
         return redirect('rules')
-    items = Rule.objects.select_related('created_by').order_by('action', 'value')
+    items = in_order(request, Rule.objects.select_related('created_by'), {
+        'entry': 'value', 'type': 'indicator_type', 'list': ('action', 'value'), 'added': 'created_at'}, 'list')
     query = request.GET.get('q', '').strip()
     if query:
         items = items.filter(value__icontains=query)
@@ -264,8 +334,15 @@ def reports(request):
         items = items.filter(Q(title__icontains=query) | Q(indicator__icontains=query) | Q(tags__icontains=query))
     if status in Report.Status.values:
         items = items.filter(status=status)
+    severity = request.GET.get('severity', '')
+    if severity in Report.Severity.values:
+        items = items.filter(severity=severity)
+    rank = Case(*(When(severity=value, then=i) for i, value in enumerate(Report.Severity.values)))
+    items = in_order(request, items.annotate(rank=rank), {
+        'title': 'title', 'indicator': 'indicator', 'severity': 'rank', 'status': 'status', 'date': 'created_at'}, '-date')
     return render(request, 'threats/reports.html', {
-        'page': page_of(request, items), 'q': query, 'status': status, 'statuses': Report.Status.choices})
+        'page': page_of(request, items), 'q': query, 'status': status, 'statuses': Report.Status.choices,
+        'severity': severity, 'severities': list(reversed(Report.Severity.choices))})
 
 
 @login_required
@@ -292,9 +369,11 @@ def report(request, pk):
             notify([item.reported_by], f'{request.user.username} commented on your report: {item.title}',
                    reverse('report', args=[item.pk]))
         return redirect('report', item.pk)
+    found = related(item.indicator_type, item.indicator)
     return render(request, 'threats/report.html', {
         'report': item, 'form': form, 'comments': item.comments.select_related('author'),
         'review': ReviewForm(report=item) if request.user.is_staff else None,
+        'related': found, 'graph': graph(item.indicator_type, item.indicator, found),
         'misp_ready': 'MISP' in sources.configured()})
 
 

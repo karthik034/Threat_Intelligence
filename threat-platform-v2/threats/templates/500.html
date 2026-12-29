@@ -1,5 +1,5 @@
-{% load static %}<!DOCTYPE html>
-<html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Something went wrong</title><link rel="stylesheet" href="{% static 'threats/style.css' %}"></head>
-<body><main class="outside"><div class="empty page"><h1>Something went wrong</h1><p>An unexpected error occurred. Try again in a few minutes, and contact your administrator if the problem continues.</p><a class="button" href="/">Return to the start page</a></div></main></body>
+{% load ui %}<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Something went wrong</title><script src="{% asset 'theme.js' %}"></script><link rel="stylesheet" href="{% asset 'tokens.css' %}"><link rel="stylesheet" href="{% asset 'base.css' %}"><link rel="stylesheet" href="{% asset 'shell.css' %}"></head>
+<body><main class="outside"><div class="empty page">{% include 'threats/_logo.html' %}<h1>Something went wrong</h1><p>An unexpected error occurred. Try again in a few minutes, and contact your administrator if the problem continues.</p><div class="actions"><a class="button" href="">Try again</a><a class="button second" href="/">Return to the start page</a></div></div></main></body>
 </html>

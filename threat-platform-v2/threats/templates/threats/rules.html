@@ -5,7 +5,7 @@
 <header class="head"><div><h1>Block and allow lists</h1><p>Entries set by your organisation. A blocklist entry overrides every other source.</p></div></header>
 <section class="panel">
   <header><h2>Add an entry</h2></header>
-  <form method="post" class="add body">{% csrf_token %}{{ form.as_div }}<button>Add entry</button></form>
+  <form method="post" class="add body" data-busy="Adding">{% csrf_token %}{{ form.as_div }}<button>Add entry</button></form>
 </section>
 <section class="panel">
   <div class="bar">
@@ -14,12 +14,13 @@
   </div>
   {% if page.paginator.count %}
   <div class="scroll"><table class="stack">
-    <thead><tr><th>Entry</th><th>Type</th><th>List</th><th>Subdomains</th><th>Note</th><th>Added by</th><th><span class="hidden">Actions</span></th></tr></thead>
+    <thead><tr>{% sort_head 'entry' 'Entry' %}{% sort_head 'type' 'Type' %}{% sort_head 'list' 'List' %}<th scope="col">Subdomains</th><th scope="col">Note</th><th scope="col">Added by</th>{% sort_head 'added' 'Added' '' '-' %}<th scope="col"><span class="hidden">Actions</span></th></tr></thead>
     <tbody>
-    {% for rule in page %}<tr><td class="value"><strong>{{ rule.value }}</strong></td><td data-label="Type">{{ rule.get_indicator_type_display }}</td><td data-label="List"><span class="state {% if rule.action == 'block' %}rejected{% else %}approved{% endif %}">{% if rule.action == 'block' %}Blocked{% else %}Allowed{% endif %}</span></td><td data-label="Subdomains">{% if rule.indicator_type == 'domain' %}{{ rule.include_subdomains|yesno:"Included,Not included" }}{% else %}N/A{% endif %}</td><td data-label="Note">{{ rule.note }}</td><td data-label="Added by">{{ rule.created_by.username|default:"System" }}</td><td class="end"><form method="post" action="{% url 'rule_delete' rule.pk %}" data-confirm="Remove {{ rule.value }} from the {% if rule.action == 'block' %}blocklist{% else %}allowlist{% endif %}?" data-confirm-button="Remove">{% csrf_token %}<button class="quiet danger" aria-label="Remove {{ rule.value }}">Remove</button></form></td></tr>{% endfor %}
+    {% for rule in page %}<tr><td class="value"><strong class="mono">{{ rule.value }}</strong></td><td data-label="Type"><span class="typed">{% type_icon rule.indicator_type %}{{ rule.get_indicator_type_display }}</span></td><td data-label="List">{% if rule.action == 'block' %}{% state_tag 'blocked' 'Blocked' %}{% else %}{% state_tag 'approved' 'Allowed' %}{% endif %}</td><td data-label="Subdomains">{% if rule.indicator_type == 'domain' %}{{ rule.include_subdomains|yesno:"Included,Not included" }}{% else %}Not applicable{% endif %}</td><td data-label="Note">{{ rule.note }}</td><td data-label="Added by">{{ rule.created_by.username|default:"System" }}</td><td data-label="Added" class="date">{{ rule.created_at|date:"j M Y" }}</td><td class="end"><form method="post" action="{% url 'rule_delete' rule.pk %}" data-confirm="Remove {{ rule.value }} from the {% if rule.action == 'block' %}blocklist{% else %}allowlist{% endif %}?" data-confirm-button="Remove">{% csrf_token %}<button class="quiet danger" aria-label="Remove {{ rule.value }}">Remove</button></form></td></tr>{% endfor %}
     </tbody>
   </table></div>
   {% include 'threats/_pages.html' %}
-  {% else %}{% include 'threats/_empty.html' with symbol='shield' title='No entries found' text='Entries that match the selected list and search are listed here.' %}{% endif %}
+  {% elif q or list %}{% url 'rules' as all %}{% include 'threats/_empty.html' with symbol='shield' title='No matching entries' text='No entry fits this list and search.' link=all action='Show all entries' %}
+  {% else %}{% include 'threats/_empty.html' with symbol='shield' title='The lists are empty' text='Add your own domains to the allowlist, and anything that must never pass to the blocklist.' %}{% endif %}
 </section>
 {% endblock %}

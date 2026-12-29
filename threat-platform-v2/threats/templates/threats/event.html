@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% load ui %}
+{% block title %}Lookup of {{ event.indicator|truncatechars:60 }}{% endblock %}
+{% block here %}Lookup {{ event.pk }}{% endblock %}
+{% block content %}
+<div id="record">
+<header class="head"><div><h1>Lookup record</h1><p>By {{ event.username|default:"an unknown user" }} on {{ event.created_at|date:"j M Y, H:i:s" }}{% if event.imported %}, imported from the earlier system{% endif %}.</p></div></header>
+<section class="panel result">
+  {% include 'threats/_verdict_head.html' %}
+  <div class="body"><dl class="facts wide-facts">
+    <dt>Type</dt><dd><span class="typed">{% type_icon event.indicator_type %}{{ event.get_indicator_type_display }}</span></dd>
+    <dt>Decided by</dt><dd>{{ event.source|default:"Not recorded" }}</dd>
+    <dt>Finding</dt><dd>{{ event.detail|default:"Not recorded" }}</dd>
+  </dl></div>
+  <footer class="actions">
+    <form method="post" action="{% url 'check' %}" data-busy="Checking">{% csrf_token %}<input type="hidden" name="indicator" value="{{ event.indicator }}"><button>{% icon 'refresh' %}Look up again</button></form>
+    {% for report in reports %}<a class="button second" href="{% url 'report' report.pk %}">{% icon 'flag' %}View report {{ report.reference }}</a>{% empty %}<a class="button second" href="{% url 'report_add' %}?indicator={{ event.indicator|urlencode:'' }}">{% icon 'flag' %}Create threat report</a>{% endfor %}
+  </footer>
+</section>
+<div class="split">
+  <div>{% include 'threats/_related.html' %}</div>
+  <section class="panel">
+    <header><h2>Lookup history</h2><span class="muted">{{ times }} in total</span></header>
+    <ol class="body history">{% for item in timeline %}<li class="{{ item.verdict }}{% if item.pk == event.pk %} here{% endif %}"><strong>{{ item.get_verdict_display }}, {{ item.score }}</strong><span>{{ item.username }}, {{ item.created_at|date:"j M Y, H:i" }}</span></li>{% endfor %}</ol>
+    {% if times > 8 %}<footer><a href="{% url 'log' %}?q={{ event.indicator|urlencode:'' }}">View all {{ times }}</a></footer>{% endif %}
+  </section>
+</div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{% asset 'graph.js' %}" defer></script>{% endblock %}

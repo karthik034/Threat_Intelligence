@@ -26,6 +26,7 @@ from .api import create_key
 from .checker import check, combine
 from .indicators import parse
 from .models import Alert, ApiKey, Event, Feed, FeedEntry, FeedEvent, Report, Rule, User
+from .related import graph, related
 from .sources import Finding
 
 PASSWORD = 'Correct-horse-42'
@@ -57,7 +58,7 @@ class AccessTests(Base):
     admin_pages = ['dashboard', 'failed_logins', 'employees', 'employee_add', 'rules', 'feeds', 'dashboard_data']
 
     def test_every_page_needs_login(self):
-        for name in ['home', 'check', 'log', 'reports', 'report_add', 'alerts', 'api_keys', 'guide', 'password_change', *self.admin_pages]:
+        for name in ['home', 'check', 'log', 'reports', 'report_add', 'alerts', 'api_keys', 'guide', 'search', 'password_change', *self.admin_pages]:
             for method in (self.client.get, self.client.post):
                 response = method(reverse(name))
                 self.assertEqual(response.status_code, 302, name)
@@ -132,6 +133,100 @@ class AccessTests(Base):
         self.ravi.refresh_from_db()
         self.assertTrue(self.ravi.must_change_password and self.ravi.check_password(new))
         self.assertEqual(other.get(reverse('log')).status_code, 302)
+
+
+class InterfaceTests(Base):
+    """What the pages offer, and that nobody is offered more than their role allows."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.meera = User.objects.create_user('meera', password=PASSWORD, department='Finance')
+        cls.event = Event.objects.create(created_at=timezone.now(), user=cls.ravi, username='ravi', kind='domain_check', indicator='parcel-pay.example',
+                                         indicator_type='domain', verdict='malicious', score=80, source='Reports')
+        cls.waiting = Report.objects.create(
+            title='Parcel text', indicator='parcel-pay.example', indicator_type='domain', severity='high', reported_by=cls.ravi)
+        cls.feed = Feed.objects.create(name='Parcel feed', url='https://feed.test', format='text')
+
+    def find(self, person, query):
+        self.client.force_login(person)
+        return [(r['group'], r['label']) for r in self.client.get(reverse('search'), {'q': query}).json()['results']]
+
+    def test_search_follows_permissions(self):
+        lookup, report = ('Earlier lookups', 'parcel-pay.example'), ('Threat reports', 'Parcel text')
+        self.assertEqual(self.find(self.meera, 'parcel'), [lookup])  # A pending report is only for its reporter and administrators.
+        self.assertEqual(self.find(self.ravi, 'parcel'), [report, lookup])
+        self.assertEqual(self.find(self.admin, 'parcel'), [report, lookup, ('Threat feeds', 'Parcel feed')])
+        for query in ('meera', 'finance', 'bad.example'):
+            self.assertEqual(self.find(self.ravi, query), [], query)
+            self.assertEqual(len(self.find(self.admin, query)), 1, query)
+        self.assertEqual(self.find(self.admin, 'p'), [])
+
+    def test_menu_follows_permissions(self):
+        for person, shown in ((self.ravi, False), (self.admin, True)):
+            self.client.force_login(person)
+            page = self.client.get(reverse('check')).content.decode()
+            for name in ('dashboard', 'feeds', 'rules', 'employees', 'failed_logins', 'employee_add'):
+                self.assertEqual(f'href="{reverse(name)}"' in page, shown, name)
+
+    def test_lookup_record(self):
+        address = reverse('event', args=[self.event.pk])
+        self.assertEqual(self.client.get(address).status_code, 302)
+        self.client.force_login(self.meera)
+        page = self.client.get(address)
+        self.assertContains(page, 'parcel-pay.example')
+        self.assertNotContains(page, 'Parcel text')
+        failed = Event.objects.create(created_at=timezone.now(), kind='login_failed', username='ravi')
+        self.assertEqual(self.client.get(reverse('event', args=[failed.pk])).status_code, 404)
+
+    def test_link_fills_the_field_without_a_lookup(self):
+        self.client.force_login(self.ravi)
+        before = Event.objects.count()
+        self.assertContains(self.client.get(reverse('check'), {'indicator': '"><script>x</script>'}), 'value="&quot;&gt;&lt;script&gt;')
+        self.assertEqual(Event.objects.count(), before)
+
+    def test_sorting(self):
+        Event.objects.create(created_at=timezone.now(), user=self.ravi, username='ravi', kind='domain_check', indicator='a.example',
+                             indicator_type='domain', verdict='low', score=6, source='Platform analysis')
+        self.client.force_login(self.admin)
+
+        def order(name, **query):
+            return list(self.client.get(reverse(name), query).context['page'].object_list)
+        self.assertEqual([e.score for e in order('log', sort='score')], [6, 80])
+        self.assertEqual([e.score for e in order('log', sort='-score')], [80, 6])
+        for unknown in ('password', 'user__password', '-'):
+            self.assertEqual([e.score for e in order('log', sort=unknown)], [6, 80], unknown)
+        User.objects.filter(pk=self.ravi.pk).update(last_login=timezone.now() - timedelta(days=400))
+        for sort in ('signin', '-signin'):
+            self.assertIsNone(order('employees', sort=sort)[-1].last_login)  # Never signed in goes last.
+        for severity in ('low', 'critical', 'medium'):
+            Report.objects.create(title=severity, indicator='x.example', indicator_type='domain', severity=severity, reported_by=self.ravi)
+        self.assertEqual([r.severity for r in order('reports', sort='-severity')], ['critical', 'high', 'medium', 'low'])
+        self.assertEqual([r.severity for r in order('reports', severity='high')], ['high'])
+
+    def test_first_password_page_has_no_menu(self):
+        new = User.objects.create_user('asha', password=PASSWORD, must_change_password=True)
+        self.client.force_login(new)
+        page = self.client.get(reverse('password_change'))
+        self.assertTemplateUsed(page, 'threats/welcome.html')
+        self.assertNotContains(page, reverse('log'))
+        self.assertRedirects(self.client.get(reverse('search'), {'q': 'parcel'}), reverse('password_change'))
+
+    def test_style_rules_allow_every_page(self):
+        """The security policy refuses inline styles and scripts, so none may appear."""
+        self.client.force_login(self.admin)
+        addresses = [reverse(n) for n in ('dashboard', 'check', 'log', 'reports', 'report_add', 'alerts', 'feeds', 'rules', 'employees', 'guide')]
+        for address in (*addresses, reverse('event', args=[self.event.pk]), reverse('report', args=[self.waiting.pk])):
+            page = self.client.get(address).content.decode()
+            self.assertNotRegex(page, r'<[^>]+\s(style|on[a-z]+)=', address)
+            self.assertNotRegex(page, r'<script(?![^>]*(src=|application/json))', address)
+
+    def test_graph_joins_what_is_related(self):
+        self.assertIsNone(graph('domain', 'lonely.example', related('domain', 'lonely.example')))
+        found = related('url', 'https://bad.example/pay')
+        drawn = graph('url', 'https://bad.example/pay', found, ['203.0.113.9'])
+        self.assertEqual([n['label'] for n in drawn['nodes']], ['https://bad.example/pay', 'bad.example', '203.0.113.9'])
+        self.assertEqual(drawn['lines'], [['centre', 'bad.example'], ['centre', '203.0.113.9']])
 
 
 class ParseTests(SimpleTestCase):

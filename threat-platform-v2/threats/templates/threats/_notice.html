@@ -1,0 +1,1 @@
+{% load ui %}<div class="empty page">{% icon symbol %}<h1>{{ heading }}</h1><p>{{ text }}</p><div class="actions"><a class="button" href="/">Return to the start page</a>{% if user.is_authenticated and not user.must_change_password %}<a class="button second" href="{% url 'guide' %}">Open the user guide</a>{% endif %}</div></div>

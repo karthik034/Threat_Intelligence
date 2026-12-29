@@ -1,5 +1,4 @@
 {% extends 'base.html' %}
-{% load ui %}
 {% block title %}Your session expired{% endblock %}
-{% block content %}<div class="empty page">{% icon 'clock' %}<h1>Your session expired</h1><p>For security, this form is no longer valid. Go back, reload the page and submit it again.</p><a class="button" href="/">Return to the start page</a></div>{% endblock %}
-{% block outside %}<div class="empty page">{% icon 'clock' %}<h1>Your session expired</h1><p>For security, this form is no longer valid. Go back, reload the page and submit it again.</p><a class="button" href="/">Return to the start page</a></div>{% endblock %}
+{% block content %}{% include 'threats/_notice.html' with symbol='clock' heading='Your session expired' text='For security, this form is no longer valid. Go back, reload the page and submit it again.' %}{% endblock %}
+{% block outside %}{% include 'threats/_notice.html' with symbol='clock' heading='Your session expired' text='For security, this form is no longer valid. Go back, reload the page and submit it again.' %}{% endblock %}

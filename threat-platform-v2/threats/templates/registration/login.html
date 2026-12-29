@@ -4,23 +4,23 @@
 {% block outside %}
 <div class="gate">
   <section class="pitch">
+    {% include 'threats/_contours.html' %}
     <p class="brand">{% include 'threats/_logo.html' %}<span>Threat Intelligence<small>Sharing Platform</small></span></p>
     <div>
-      <h1>One source of threat intelligence for the whole organisation</h1>
+      <h1>Know what you are dealing with before you open it.</h1>
       <ul>
-        <li>{% icon 'search' %}<span><strong>Look up indicators</strong>Domains, IP addresses, URLs and file hashes, checked against your feeds and reports.</span></li>
-        <li>{% icon 'flag' %}<span><strong>Share findings</strong>Reviewed reports reach every user and every later lookup.</span></li>
-        <li>{% icon 'log' %}<span><strong>Keep a record</strong>A complete, searchable log of all activity.</span></li>
+        <li>{% icon 'search' %}<span><strong>Look up any indicator</strong>Domains, IP addresses, URLs and file hashes, checked against your feeds and reports.</span></li>
+        <li>{% icon 'flag' %}<span><strong>Share what you find</strong>Reviewed reports reach every user and every later lookup.</span></li>
+        <li>{% icon 'log' %}<span><strong>Keep the record</strong>A searchable log of every lookup in the organisation.</span></li>
       </ul>
     </div>
     <p>Authorised users only. Activity on this system is recorded.</p>
   </section>
   <section class="door">
-    {% include 'threats/_messages.html' %}
     <h2>Sign in</h2>
     <p class="muted">{{ organisation|default:"Use your platform account." }}</p>
     <form method="post" data-busy="Signing in">{% csrf_token %}{{ form.as_div }}<input type="hidden" name="next" value="{{ next }}"><button>Sign in</button></form>
-    <p class="muted">Contact your administrator if you need an account or a password reset.</p>
+    <p class="muted fine">Contact your administrator if you need an account or a password reset.</p>
   </section>
 </div>
 {% endblock %}

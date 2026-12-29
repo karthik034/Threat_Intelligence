@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+{% load ui %}
+{% block title %}Choose your password{% endblock %}
+{% block outside %}
+<div class="gate">
+  <section class="pitch">
+    {% include 'threats/_contours.html' %}
+    <p class="brand">{% include 'threats/_logo.html' %}<span>Threat Intelligence<small>{{ organisation|default:"Sharing Platform" }}</small></span></p>
+    <div>
+      <h1>One step before you start.</h1>
+      <ul>
+        <li>{% icon 'lock' %}<span><strong>Replace the temporary password</strong>The one you signed in with was set by an administrator.</span></li>
+        <li>{% icon 'guide' %}<span><strong>Then read the user guide</strong>It explains lookups, verdicts and reports, and is always in the menu.</span></li>
+      </ul>
+    </div>
+    <p>Signed in as {{ user.username }}</p>
+  </section>
+  <section class="door">
+    <h2>Choose your password</h2>
+    <p class="muted">{{ intro }}</p>
+    <form method="post" data-busy="Saving">{% csrf_token %}{{ form.as_div }}<button>{{ button }}</button></form>
+    <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="quiet">Sign out</button></form>
+  </section>
+</div>
+{% endblock %}

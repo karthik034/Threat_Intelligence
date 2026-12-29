@@ -1,0 +1,11 @@
+{% load ui humanize %}{% if graph %}<section class="panel" id="d-graph"><header><h2>{% icon 'graph' %}Relationships</h2><span class="muted">Select a record to open it</span></header>
+  <div class="graph {{ event.verdict }}" data-graph="graph-data" data-check="{% url 'check' %}"></div>{{ graph|json_script:"graph-data" }}</section>{% endif %}
+<section class="panel" id="d-related">
+  <header><h2>Related threats</h2><span class="muted">Your feeds, reports and lookups</span></header>
+  <div class="body"><dl class="facts wide-facts">
+    <dt>Looked up here</dt><dd>{{ related.seen.times }} time{{ related.seen.times|pluralize }} by {{ related.seen.people }} user{{ related.seen.people|pluralize }}{% if related.seen.times > 1 %}, first on {{ related.seen.first|date:"j M Y" }}{% endif %}</dd>
+    <dt>In threat feeds</dt><dd>{% for entry in related.matches %}<span><strong class="mono">{{ entry.value }}</strong> in {{ entry.feed.name }}{% if entry.event %}: {{ entry.event.title }}{% endif %}</span>{% empty %}No match{% endfor %}</dd>
+    <dt>Approved reports</dt><dd>{% for report in related.reports %}<span><a href="{% url 'report' report.pk %}">{{ report.reference }} {{ report.title }}</a></span>{% empty %}None{% endfor %}</dd>
+    {% if related.other_count %}<dt>Same campaign</dt><dd>{% for entry in related.others %}<span class="mono">{{ entry.value }}</span>{% endfor %}{% if related.other_count > 10 %}<span>and {{ related.other_count|add:"-10"|intcomma }} more</span>{% endif %}</dd>{% endif %}
+  </dl></div>
+</section>

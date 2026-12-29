@@ -6,46 +6,54 @@
 <div class="split guide">
 <div>
 <section class="panel" id="lookup"><header><h2>Look up an indicator</h2></header><div class="body">
-  <ol><li>Copy the link, domain, IP address or file hash. Do not open it.</li><li>Paste it into the search field at the top of any page and press Enter, or use <a href="{% url 'check' %}">Indicator lookup</a>.</li><li>Read the verdict and follow the recommendation.</li></ol></div>
-  <table class="stack"><thead><tr><th>Indicator</th><th>Example</th></tr></thead><tbody>
+  <ol><li>Copy the link, domain, IP address or file hash. Do not open it.</li><li>On any page, press <kbd data-mod>Ctrl</kbd> <kbd>K</kbd> or select the search field at the top. Paste the indicator and press Enter. You can also use <a href="{% url 'check' %}">Indicator lookup</a>.</li><li>Read the verdict and follow the recommendation.</li></ol></div>
+  <table class="stack"><thead><tr><th scope="col">Indicator</th><th scope="col">Example</th></tr></thead><tbody>
     <tr><td class="value"><strong>Domain</strong></td><td data-label="Example"><code>example.com</code></td></tr>
     <tr><td class="value"><strong>IP address</strong></td><td data-label="Example"><code>203.0.113.9</code></td></tr>
     <tr><td class="value"><strong>URL</strong></td><td data-label="Example"><code>https://example.com/login</code></td></tr>
-    <tr><td class="value"><strong>File hash</strong></td><td data-label="Example">MD5, SHA-1 or SHA-256. In Windows PowerShell, run <code>Get-FileHash file.zip</code></td></tr>
+    <tr><td class="value"><strong>File hash</strong></td><td data-label="Example"><span>MD5, SHA-1 or SHA-256. In Windows PowerShell, run <code>Get-FileHash file.zip</code></span></td></tr>
   </tbody></table></section>
 <section class="panel" id="results"><header><h2>Interpret the verdict</h2></header>
-  <table class="stack"><thead><tr><th>Verdict</th><th>Score</th><th>Meaning</th><th>Action</th></tr></thead><tbody>
-    <tr><td class="value"><span class="tag malicious">Malicious</span></td><td data-label="Score">70 to 100</td><td data-label="Meaning">Known threat</td><td data-label="Action">Do not open it. Report who else received it.</td></tr>
-    <tr><td class="value"><span class="tag suspicious">Suspicious</span></td><td data-label="Score">30 to 69</td><td data-label="Meaning">Warning signs found</td><td data-label="Action">Treat as unsafe until it has been reviewed.</td></tr>
-    <tr><td class="value"><span class="tag caution">Caution</span></td><td data-label="Score">30 to 45</td><td data-label="Meaning">Not listed anywhere, with too little evidence either way</td><td data-label="Action">Do not trust it yet. Confirm it through another channel.</td></tr>
-    <tr><td class="value"><span class="tag low">Low risk</span></td><td data-label="Score">5 to 29</td><td data-label="Meaning">Not listed anywhere, and the live details look normal</td><td data-label="Action">Proceed with normal care.</td></tr>
-    <tr><td class="value"><span class="tag safe">Safe</span></td><td data-label="Score">5</td><td data-label="Meaning">A trusted source or your allowlist vouches for it</td><td data-label="Action">Proceed with normal care.</td></tr>
+  <table class="stack"><thead><tr><th scope="col">Verdict</th><th scope="col">Score</th><th scope="col">Meaning</th><th scope="col">Action</th></tr></thead><tbody>
+    <tr><td class="value">{% verdict_tag 'malicious' 'Malicious' %}</td><td data-label="Score">70 to 100</td><td data-label="Meaning">Known threat</td><td data-label="Action">Do not open it. Report who else received it.</td></tr>
+    <tr><td class="value">{% verdict_tag 'suspicious' 'Suspicious' %}</td><td data-label="Score">30 to 69</td><td data-label="Meaning">Warning signs found</td><td data-label="Action">Treat as unsafe until it has been reviewed.</td></tr>
+    <tr><td class="value">{% verdict_tag 'caution' 'Caution' %}</td><td data-label="Score">30 to 45</td><td data-label="Meaning">Not listed anywhere, with too little evidence either way</td><td data-label="Action">Do not trust it yet. Confirm it through another channel.</td></tr>
+    <tr><td class="value">{% verdict_tag 'low' 'Low risk' %}</td><td data-label="Score">5 to 29</td><td data-label="Meaning">Not listed anywhere, and the live details look normal</td><td data-label="Action">Proceed with normal care.</td></tr>
+    <tr><td class="value">{% verdict_tag 'safe' 'Safe' %}</td><td data-label="Score">5</td><td data-label="Meaning">A trusted source or your allowlist vouches for it</td><td data-label="Action">Proceed with normal care.</td></tr>
   </tbody></table>
   <div class="body"><p>When no threat source lists an indicator, the platform works out the risk from live details: the age of the domain, its certificate, where it is hosted, copied brand names and more. The reasons are listed under "Risk assessment". The score never goes below 5, because nothing online is free of risk.</p><p class="muted">A file hash only identifies a file. If nobody recognises it, the result is Caution, with a score of 45, until the file itself has been scanned.</p></div></section>
 <section class="panel" id="live"><header><h2>Live details</h2></header>
-  <table class="stack"><thead><tr><th>Indicator</th><th>What is shown</th></tr></thead><tbody>
+  <table class="stack"><thead><tr><th scope="col">Indicator</th><th scope="col">What is shown</th></tr></thead><tbody>
     <tr><td class="value"><strong>Domain</strong></td><td data-label="Shown">Registration and age, DNS and email records, certificate, hosting network and location, related names</td></tr>
     <tr><td class="value"><strong>IP address</strong></td><td data-label="Shown">Location, network, owner, reverse DNS, abuse contact, Tor status</td></tr>
     <tr><td class="value"><strong>URL</strong></td><td data-label="Shown">The parts of the link and warning signs in it, and everything shown for its domain. The page itself is never opened.</td></tr>
     <tr><td class="value"><strong>File hash</strong></td><td data-label="Shown">File name, size and software package, if the file is in the public list of known files</td></tr>
   </tbody></table></section>
+<section class="panel" id="shortcuts"><header><h2>Work faster</h2></header>
+  <table class="stack"><thead><tr><th scope="col">Do this</th><th scope="col">How</th></tr></thead><tbody>
+    <tr><td class="value"><strong>Find a page, report or earlier lookup</strong></td><td data-label="How"><span>Press <kbd data-mod>Ctrl</kbd> <kbd>K</kbd> and type part of its name</span></td></tr>
+    <tr><td class="value"><strong>Close a panel or the menu</strong></td><td data-label="How"><span>Press <kbd>Esc</kbd></span></td></tr>
+    <tr><td class="value"><strong>Sort a table</strong></td><td data-label="How">Select a column heading. Select it again to reverse the order.</td></tr>
+    <tr><td class="value"><strong>Fit more on the screen</strong></td><td data-label="How">Choose Compact tables in the menu under your name, or collapse the main menu</td></tr>
+    <tr><td class="value"><strong>Change between dark and light</strong></td><td data-label="How">Choose the theme in the menu under your name</td></tr>
+  </tbody></table></section>
 <section class="panel" id="reports"><header><h2>Report a threat</h2></header><div class="body">
   <ol><li>Select <a href="{% url 'report_add' %}">New report</a>, or "Create threat report" below any lookup.</li><li>Describe how it was found, who was affected and any action taken.</li><li>An administrator reviews the report, and you receive an alert with the decision.</li><li>Approved reports are shared with all users and applied to every later lookup.</li></ol></div></section>
-<section class="panel" id="log"><header><h2>Search past activity</h2></header><div class="body"><p>The <a href="{% url 'log' %}">activity log</a> holds every lookup. Filter it by verdict, type or date to see whether colleagues met the same threat.</p></div></section>
+<section class="panel" id="log"><header><h2>Search past activity</h2></header><div class="body"><p>The <a href="{% url 'log' %}">activity log</a> holds every lookup. Filter it by verdict, type or date to see whether colleagues met the same threat. Select a row to open its record, with its history and everything it is connected to. Tick several rows to copy their indicators at once.</p></div></section>
 {% if user.is_staff %}
 <section class="panel" id="setup"><header><h2>Initial configuration</h2><span class="muted">Administrators</span></header><div class="body">
   <ol><li><a href="{% url 'employee_add' %}">Add users</a> with a temporary password. They must change it at first sign-in.</li><li>Confirm that each of your <a href="{% url 'feeds' %}">threat feeds</a> is active and holds indicators.</li><li>Add your organisation's own domains to the <a href="{% url 'rules' %}">allowlist</a>.</li><li>Set <code>ORGANISATION_NAME</code> in the <code>.env</code> file, and restart the application.</li></ol></div></section>
 <section class="panel" id="daily"><header><h2>Daily operations</h2><span class="muted">Administrators</span></header><div class="body">
   <ol><li>Review the <a href="{% url 'dashboard' %}">dashboard</a>. Select any figure or column to see the underlying activity.</li><li>Decide on <a href="{% url 'reports' %}?status=pending">pending reports</a>. An approved indicator can also be added to the blocklist.</li><li>Check <a href="{% url 'failed_logins' %}">failed sign-ins</a> for repeated attempts.</li></ol></div></section>
 <section class="panel" id="sources"><header><h2>External sources and MISP</h2><span class="muted">Administrators</span></header><div class="body"><p>Add keys to the <code>.env</code> file and restart the application. Indicators that users look up are sent to every service configured here.</p></div>
-  <table class="stack"><thead><tr><th>Service</th><th>Setting</th><th>Licence</th></tr></thead><tbody>
-    <tr><td class="value"><strong>VirusTotal</strong></td><td data-label="Setting"><code>VIRUSTOTAL_API_KEY</code></td><td data-label="Licence">Commercial use requires the <a href="https://docs.virustotal.com/docs/public-vs-premium-api" target="_blank" rel="noopener noreferrer">Premium API</a></td></tr>
-    <tr><td class="value"><strong>URLhaus</strong></td><td data-label="Setting"><code>URLHAUS_AUTH_KEY</code></td><td data-label="Licence">Commercial use may require a <a href="https://www.spamhaus.com/data-access/abusech-api/" target="_blank" rel="noopener noreferrer">paid subscription</a></td></tr>
+  <table class="stack"><thead><tr><th scope="col">Service</th><th scope="col">Setting</th><th scope="col">Licence</th></tr></thead><tbody>
+    <tr><td class="value"><strong>VirusTotal</strong></td><td data-label="Setting"><code>VIRUSTOTAL_API_KEY</code></td><td data-label="Licence"><span>Commercial use requires the <a href="https://docs.virustotal.com/docs/public-vs-premium-api" target="_blank" rel="noopener noreferrer">Premium API</a></span></td></tr>
+    <tr><td class="value"><strong>URLhaus</strong></td><td data-label="Setting"><code>URLHAUS_AUTH_KEY</code></td><td data-label="Licence"><span>Commercial use may require a <a href="https://www.spamhaus.com/data-access/abusech-api/" target="_blank" rel="noopener noreferrer">paid subscription</a></span></td></tr>
     <tr><td class="value"><strong>Maltiverse</strong></td><td data-label="Setting"><code>MALTIVERSE_API_KEY</code></td><td data-label="Licence">Depends on your Maltiverse plan</td></tr>
     <tr><td class="value"><strong>MISP</strong></td><td data-label="Setting"><code>MISP_URL, MISP_KEY</code></td><td data-label="Licence">Your own server</td></tr>
   </tbody></table></section>
 {% endif %}
 </div>
-<nav class="panel toc" aria-label="On this page"><header><h2>On this page</h2></header><div class="body"><a href="#lookup">Look up an indicator</a><a href="#results">Interpret the verdict</a><a href="#live">Live details</a><a href="#reports">Report a threat</a><a href="#log">Search past activity</a>{% if user.is_staff %}<a href="#setup">Initial configuration</a><a href="#daily">Daily operations</a><a href="#sources">External sources and MISP</a>{% endif %}</div></nav>
+<nav class="toc" aria-label="On this page"><h2>On this page</h2><div><a href="#lookup">Look up an indicator</a><a href="#results">Interpret the verdict</a><a href="#live">Live details</a><a href="#shortcuts">Work faster</a><a href="#reports">Report a threat</a><a href="#log">Search past activity</a>{% if user.is_staff %}<a href="#setup">Initial configuration</a><a href="#daily">Daily operations</a><a href="#sources">External sources and MISP</a>{% endif %}</div></nav>
 </div>
 {% endblock %}

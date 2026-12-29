@@ -1,17 +1,17 @@
 {% extends 'base.html' %}
 {% load humanize ui %}
 {% block title %}{{ feed.name }}{% endblock %}
+{% block here %}{{ feed.name }}{% endblock %}
 {% block content %}
-{% if user.is_staff %}<nav class="crumbs" aria-label="Breadcrumb"><a href="{% url 'feeds' %}">Threat feeds</a><span>{{ feed.name }}</span></nav>{% endif %}
 <header class="head"><div><h1>{{ feed.name }}</h1><p>{{ feed.entry_count|intcomma }} indicators{% if feed.updated_at %}, updated {{ feed.updated_at|date:"j M Y, H:i" }}{% endif %}. {{ feed.terms }}</p></div></header>
 <section class="panel">
 {% if feed.format != 'misp' %}{% include 'threats/_empty.html' with symbol='feed' title='No events in this feed' text='This provider publishes a plain list of indicators, which is applied to all lookups.' %}
 {% elif not page.paginator.count %}{% include 'threats/_empty.html' with symbol='feed' title='No events yet' text='Events are listed after the first update.' %}
 {% else %}
-<div class="scroll"><table class="stack">
-  <thead><tr><th>MISP event</th><th>Tags</th><th class="number">Indicators</th><th>Published</th></tr></thead>
+<div class="scroll tall"><table class="stack">
+  <thead><tr><th scope="col">MISP event</th><th scope="col">Tags</th><th scope="col" class="number">Indicators</th><th scope="col">Published</th></tr></thead>
   <tbody>
-  {% for event in page %}<tr><td class="value"><strong>{{ event.title }}</strong></td><td data-label="Tags">{{ event.tags|default:"None" }}</td><td data-label="Indicators" class="number">{{ event.size|intcomma }}</td><td data-label="Published" class="date">{{ event.date|date:"j M Y" }}</td></tr>{% endfor %}
+  {% for event in page %}<tr><td class="value"><strong>{{ event.title }}</strong></td><td data-label="Tags"><small>{{ event.tags|default:"None" }}</small></td><td data-label="Indicators" class="number">{{ event.size|intcomma }}</td><td data-label="Published" class="date">{{ event.date|date:"j M Y" }}</td></tr>{% endfor %}
   </tbody>
 </table></div>
 {% include 'threats/_pages.html' %}

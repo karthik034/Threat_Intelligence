@@ -1,0 +1,15 @@
+{% load ui %}<dialog class="palette" id="palette" aria-label="Search and commands" data-search="{% url 'search' %}">
+  <form method="post" action="{% url 'check' %}">{% csrf_token %}{% icon 'search' %}<label class="hidden" for="palette-input">Search, or enter an indicator to look up</label><input id="palette-input" name="indicator" type="text" role="combobox" aria-expanded="true" aria-controls="palette-list" aria-autocomplete="list" placeholder="Paste an indicator, or search pages and records" maxlength="3000" autocomplete="off" autocapitalize="none" spellcheck="false"><button type="button" class="tool" data-close aria-label="Close">{% icon 'x' %}</button></form>
+  <div role="listbox" id="palette-list" aria-label="Results"></div>
+  <p class="hidden" role="status" id="palette-status"></p>
+  <footer aria-hidden="true"><span><kbd>↑</kbd><kbd>↓</kbd>Move</span><span><kbd>Enter</kbd>Open</span><span><kbd>Esc</kbd>Close</span></footer>
+  <template id="palette-actions">
+    <a href="{% url 'report_add' %}" data-icon="plus">New threat report</a>
+    {% if user.is_staff %}<a href="{% url 'employee_add' %}" data-icon="plus">Add user</a>
+    <a href="{% url 'reports' %}?status=pending" data-icon="clock">Review pending reports</a>
+    <a href="{% url 'log' %}?verdict=malicious" data-icon="octagon">Show malicious lookups</a>{% endif %}
+    <a href="{% url 'password_change' %}" data-icon="lock">Change password</a>
+    <button data-icon="theme" data-run="theme">Switch between dark and light theme</button>
+    <button data-icon="rows" data-run="density">Switch table density</button>
+  </template>
+</dialog>

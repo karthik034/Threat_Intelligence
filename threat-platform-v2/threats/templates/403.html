@@ -1,5 +1,4 @@
 {% extends 'base.html' %}
-{% load ui %}
 {% block title %}Access denied{% endblock %}
-{% block content %}<div class="empty page">{% icon 'lock' %}<h1>Access denied</h1><p>This page requires administrator permissions. Contact your administrator to request access.</p><a class="button" href="/">Return to the start page</a></div>{% endblock %}
-{% block outside %}<div class="empty page">{% icon 'lock' %}<h1>Access denied</h1><p>This page requires administrator permissions. Contact your administrator to request access.</p><a class="button" href="/">Return to the start page</a></div>{% endblock %}
+{% block content %}{% include 'threats/_notice.html' with symbol='lock' heading='Access denied' text='This page requires administrator permissions. Contact your administrator to request access.' %}{% endblock %}
+{% block outside %}{% include 'threats/_notice.html' with symbol='lock' heading='Access denied' text='This page requires administrator permissions. Contact your administrator to request access.' %}{% endblock %}

@@ -1,0 +1,66 @@
+/* Design tokens. Every colour, size and duration in the other files comes from here. */
+@font-face{font-family:Inter;src:url(inter.woff2) format("woff2");font-weight:100 900;font-display:swap} /* SIL Open Font License, see inter-license.txt */
+@font-face{font-family:"JetBrains Mono";src:url(jetbrains-mono.woff2) format("woff2");font-weight:100 800;font-display:swap} /* SIL Open Font License, see jetbrains-mono-license.txt */
+
+:root{
+color-scheme:dark;
+/* Surfaces, from the back to the front */
+--bg:#070b14;--surface:#0d1422;--surface-2:#111b2e;--surface-3:#172338;
+--line:#1b273b;--line-strong:#263650;--field:#5b6f8f;
+/* Text */
+--text:#f1f5f9;--text-2:#94a3b8;--text-3:#8393ab;
+/* Brand */
+--accent:#38bdf8;--accent-2:#a5b4fc;--accent-wash:#38bdf81a;--accent-line:#38bdf859;
+--button:#38bdf8;--button-hover:#7dd3fc;--on-button:#04121f;
+/* Severity. The plain colour is for marks, -text for words, -wash for backgrounds. */
+--critical:#ef4444;--critical-text:#fca5a5;--critical-wash:#ef444424;--critical-line:#ef444452;
+--high:#f97316;--high-text:#fdba74;--high-wash:#f9731621;--high-line:#f973164d;
+--medium:#f59e0b;--medium-text:#fcd34d;--medium-wash:#f59e0b1f;--medium-line:#f59e0b47;
+--low:#60a5fa;--low-text:#93c5fd;--low-wash:#60a5fa21;--low-line:#60a5fa47;
+--good:#22c55e;--good-text:#86efac;--good-wash:#22c55e1f;--good-line:#22c55e47;
+--info:#8393ab;--info-wash:#94a3b81a;
+/* Charts. Suspicious is lighter here than in badges, so it stays apart from malicious without colour vision. */
+--chart-malicious:#e5484d;--chart-suspicious:#fdba74;--chart:#38bdf8;--chart-rail:#1b273b;
+--heat:56 189 248;
+/* The menu keeps its midnight colour in both themes. */
+--side:#0a101c;--side-line:#1a2538;--side-text:#b4c0d1;--side-dim:#8393ab;--side-hover:#141e30;
+--shade:#02040ab8;--shadow:0 18px 50px -12px #000c,0 4px 14px #0006;--sheen:inset 0 1px 0 #ffffff08;
+
+/* Type */
+--sans:Inter,"Segoe UI",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
+--size-xs:.75rem;--size-s:.8125rem;--size-m:.875rem;--size-l:1rem;--size-xl:1.25rem;--size-2xl:1.5rem;--size-3xl:2rem;
+/* Space */
+--s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:20px;--s6:24px;--s7:32px;--s8:48px;
+--gap:20px;--edge:clamp(16px,2.2vw,32px);
+/* Shape */
+--r-s:5px;--r-m:8px;--r-l:12px;
+/* Layout */
+--side-width:252px;--top-height:60px;--control:38px;
+/* Motion */
+--t-instant:100ms;--t-hover:150ms;--t-component:220ms;--t-overlay:240ms;--t-page:260ms;--t-chart:560ms;
+--ease:cubic-bezier(.2,.8,.2,1);--ease-in:cubic-bezier(.4,0,1,1);
+}
+
+:root[data-theme=light]{
+color-scheme:light;
+--bg:#f1f4f9;--surface:#fff;--surface-2:#f7f9fc;--surface-3:#edf1f7;
+--line:#e1e7f0;--line-strong:#ccd6e4;--field:#7a8aa3;
+--text:#0b1526;--text-2:#475872;--text-3:#566780;
+--accent:#0369a1;--accent-2:#4338ca;--accent-wash:#0284c717;--accent-line:#0284c766;
+--button:#0369a1;--button-hover:#075985;--on-button:#fff;
+--critical:#dc2626;--critical-text:#b91c1c;--critical-wash:#dc262617;--critical-line:#dc262640;
+--high:#ea580c;--high-text:#b23a0b;--high-wash:#ea580c1a;--high-line:#ea580c40;
+--medium:#c77700;--medium-text:#8a4b06;--medium-wash:#d977061f;--medium-line:#d9770647;
+--low:#2563eb;--low-text:#1d4ed8;--low-wash:#2563eb17;--low-line:#2563eb38;
+--good:#15803d;--good-text:#166534;--good-wash:#16a34a1a;--good-line:#16a34a40;
+--info:#566780;--info-wash:#4758721a;
+--chart-malicious:#b91c1c;--chart-suspicious:#f08a24;--chart:#0284c7;--chart-rail:#e1e7f0;
+--heat:2 132 199;
+--shade:#0b152680;--shadow:0 18px 50px -14px #0b152640,0 4px 14px #0b152614;--sheen:0 1px 2px #0b15260a;
+}
+
+:root[data-density=compact]{--row:6px}
+
+/* Large control-room screens: everything grows together. */
+@media(min-width:2200px){html{font-size:112.5%}:root{--gap:24px;--side-width:284px;--control:42px;--top-height:66px}}
+@media(min-width:3200px){html{font-size:150%}:root{--gap:32px;--side-width:380px;--control:56px;--top-height:88px;--r-m:11px;--r-l:16px}}

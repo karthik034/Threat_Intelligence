@@ -1,44 +1,46 @@
 {% extends 'base.html' %}
 {% load ui %}
 {% block title %}{{ report.reference }} {{ report.title }}{% endblock %}
+{% block here %}{{ report.reference }}{% endblock %}
 {% block content %}
-<nav class="crumbs" aria-label="Breadcrumb"><a href="{% url 'reports' %}">Threat reports</a><span>{{ report.reference }}</span></nav>
-<header class="head"><div><h1>{{ report.title }}</h1><p class="marks"><span class="state {{ report.status }}">{{ report.get_status_display }}</span><span class="severity {{ report.severity }}">{{ report.get_severity_display }} severity</span></p></div></header>
+<header class="head"><div><h1>{{ report.title }}</h1><div class="marks">{% severity_tag report.severity report.get_severity_display|add:' severity' %}{% state_tag report.status report.get_status_display %}<span class="muted">{{ report.reference }}, reported by {{ report.reported_by.username|default:"a removed user" }} on {{ report.created_at|date:"j M Y" }}</span></div></div>
+  <form class="actions" method="post" action="{% url 'check' %}" data-busy="Checking">{% csrf_token %}<input type="hidden" name="indicator" value="{{ report.indicator }}"><button class="second">{% icon 'search' %}Look up indicator</button></form></header>
 <div class="split">
   <div>
     <section class="panel">
-      <header><h2>Overview</h2></header>
-      <div class="body"><h3>{{ report.get_indicator_type_display }}</h3><p class="indicator">{{ report.indicator }}</p>
+      <header><h2>Evidence</h2></header>
+      <div class="body"><h3>{{ report.get_indicator_type_display }}</h3><p class="indicator"><span id="reported">{{ report.indicator }}</span><button type="button" class="tool" data-copy="reported" data-tip="Copy" aria-label="Copy the indicator">{% icon 'copy' %}</button></p>
       <h3>Description</h3><div class="story">{{ report.description|linebreaks }}</div>
       {% if report.tags %}<h3>Tags</h3><p class="chips">{% for tag in report.tag_list %}<span>{{ tag }}</span>{% endfor %}</p>{% endif %}</div>
     </section>
+    {% include 'threats/_related.html' %}
     <section class="panel" id="comments">
-      <header><h2>Comments</h2></header>
+      <header><h2>Analyst notes</h2><span class="muted">{{ comments|length }}</span></header>
       <div class="body">
       {% for comment in comments %}<article class="comment"><span class="avatar" aria-hidden="true">{{ comment.author|initials }}</span><div><p><strong>{{ comment.author.username|default:"Removed user" }}</strong> <small>{{ comment.created_at|date:"j M Y, H:i" }}</small></p>{{ comment.text|linebreaks }}</div></article>
-      {% empty %}<p class="muted">No comments have been added.</p>{% endfor %}
-      <form method="post">{% csrf_token %}{{ form.as_div }}<button class="second">Add comment</button></form></div>
+      {% empty %}<p class="muted">No notes yet. Add what you find, so the reviewer and your colleagues can see it.</p>{% endfor %}
+      <form method="post" data-guard data-busy="Saving">{% csrf_token %}{{ form.as_div }}<button class="second">Add note</button></form></div>
     </section>
   </div>
   <div>
     {% if review %}
-    <section class="panel" id="review">
+    <section class="panel{% if report.status == 'pending' %} info{% endif %}" id="review">
       <header><h2>{% if report.status == 'pending' %}Review{% else %}Change decision{% endif %}</h2></header>
-      <form class="body" method="post" action="{% url 'report_review' report.pk %}">{% csrf_token %}{{ review.as_div }}<button>Save decision</button></form>
+      <form class="body" method="post" action="{% url 'report_review' report.pk %}" data-busy="Saving">{% csrf_token %}{{ review.as_div }}<button>Save decision</button></form>
     </section>
     {% endif %}
     <section class="panel">
-      <header><h2>History</h2></header>
+      <header><h2>Timeline</h2></header>
       <ol class="body history">
         <li><strong>Reported</strong><span>{{ report.reported_by.username|default:"Removed user" }}, {{ report.created_at|date:"j M Y, H:i" }}</span></li>
-        {% if report.reviewed_by %}<li><strong>{{ report.get_status_display }}</strong><span>{{ report.reviewed_by.username }}, {{ report.reviewed_at|date:"j M Y, H:i" }}</span>{% if report.review_note %}<p>{{ report.review_note|linebreaksbr }}</p>{% endif %}</li>{% endif %}
+        {% if report.reviewed_by %}<li class="{% if report.status == 'approved' %}safe{% endif %}"><strong>{{ report.get_status_display }}</strong><span>{{ report.reviewed_by.username }}, {{ report.reviewed_at|date:"j M Y, H:i" }}</span>{% if report.review_note %}<p>{{ report.review_note|linebreaksbr }}</p>{% endif %}</li>{% elif report.status == 'pending' %}<li class="caution"><strong>Waiting for review</strong><span>An administrator decides whether to share it.</span></li>{% endif %}
         {% if report.shared_to_misp_at %}<li><strong>Shared to MISP</strong><span>{{ report.shared_to_misp_at|date:"j M Y, H:i" }}</span></li>{% endif %}
       </ol>
     </section>
     {% if review and report.status == 'approved' and not report.shared_to_misp_at %}
     <section class="panel">
       <header><h2>MISP</h2></header>
-      <div class="body">{% if misp_ready %}<p class="muted">Shares the title, description, severity, tags and indicator. User names and comments are not included.</p>
+      <div class="body">{% if misp_ready %}<p class="muted">Shares the title, description, severity, tags and indicator. User names and notes are not included.</p>
       <form method="post" action="{% url 'report_share' report.pk %}" data-busy="Sharing" data-confirm="Share this report to MISP?" data-confirm-button="Share">{% csrf_token %}<button class="second">{% icon 'share' %}Share to MISP</button></form>
       {% else %}<p class="muted">No MISP server is configured. See the <a href="{% url 'guide' %}#sources">user guide</a>.</p>{% endif %}</div>
     </section>
@@ -46,3 +48,4 @@
   </div>
 </div>
 {% endblock %}
+{% block scripts %}<script src="{% asset 'graph.js' %}" defer></script>{% endblock %}

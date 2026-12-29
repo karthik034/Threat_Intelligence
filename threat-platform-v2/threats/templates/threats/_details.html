@@ -11,20 +11,12 @@
 {% for section in sections %}<section class="panel" id="d-{{ section.key }}" data-state="{{ section.status }}">
   <header><h2>{{ section.title }}</h2><span class="muted">{{ section.source }}</span></header>
   <div class="body">{% if section.status == 'ok' %}<dl class="facts">{% for label, values in section.rows %}<dt>{{ label }}</dt><dd>{% for value in values %}<span>{{ value }}</span>{% endfor %}</dd>{% endfor %}</dl>
-  {% elif section.status == 'pending' %}<p class="muted wait">Fetching…</p>
+  {% elif section.status == 'pending' %}<p class="hidden wait">Fetching…</p><div class="bones" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
   {% elif section.status == 'failed' %}<p class="failed">{% icon 'warning' %}<span>{{ section.message }}</span></p>
   {% else %}<p class="muted">{{ section.message }}</p>{% endif %}</div>
   {% if section.fetched_at %}<footer class="muted">Checked at {{ section.fetched_at|date:"H:i:s, j M Y" }}</footer>{% endif %}
 </section>
 {% endfor %}</div>{% endif %}
-{% if related %}<section class="panel" id="d-related">
-  <header><h2>Related threats</h2><span class="muted">Your feeds, reports and lookups</span></header>
-  <div class="body"><dl class="facts wide-facts">
-    <dt>Looked up here</dt><dd>{{ related.seen.times }} time{{ related.seen.times|pluralize }} by {{ related.seen.people }} user{{ related.seen.people|pluralize }}{% if related.seen.times > 1 %}, first on {{ related.seen.first|date:"j M Y" }}{% endif %}</dd>
-    <dt>In threat feeds</dt><dd>{% for entry in related.matches %}<span><strong>{{ entry.value }}</strong> in {{ entry.feed.name }}{% if entry.event %}: {{ entry.event.title }}{% endif %}</span>{% empty %}No match{% endfor %}</dd>
-    <dt>Approved reports</dt><dd>{% for report in related.reports %}<span><a href="{% url 'report' report.pk %}">{{ report.reference }} {{ report.title }}</a></span>{% empty %}None{% endfor %}</dd>
-    {% if related.other_count %}<dt>Same campaign</dt><dd>{% for entry in related.others %}<span>{{ entry.value }}</span>{% endfor %}{% if related.other_count > 10 %}<span>and {{ related.other_count|add:"-10"|intcomma }} more</span>{% endif %}</dd>{% endif %}
-  </dl></div>
-</section>{% endif %}
+{% if related %}{% include 'threats/_related.html' %}{% endif %}
 {% if sections %}<p class="muted fine">Missing information is not a sign that something is safe.{% for section in sections %}{% if section.key == 'hosting' or section.key == 'ip' %} <a href="https://db-ip.com" target="_blank" rel="noopener noreferrer">IP Geolocation by DB-IP</a>.{% endif %}{% if section.key == 'file' %} Known files from <a href="https://www.circl.lu/services/hashlookup/" target="_blank" rel="noopener noreferrer">CIRCL hashlookup</a>.{% endif %}{% endfor %}</p>{% endif %}
 </div>

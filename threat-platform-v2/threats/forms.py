@@ -120,7 +120,7 @@ class CommentForm(forms.ModelForm):
     class Meta:
         model = Comment
         fields = ['text']
-        labels = {'text': 'Add a comment'}
+        labels = {'text': 'Add a note'}
         widgets = {'text': forms.Textarea(attrs={'rows': 3})}
 
 
