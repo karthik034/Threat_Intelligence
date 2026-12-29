@@ -3,13 +3,16 @@
 {% block title %}Alerts{% endblock %}
 {% block content %}
 <header class="head">
-  <div><h1>Alerts</h1><p>News about threats and your reports.</p></div>
-  {% if unread_alerts %}<form method="post" class="actions">{% csrf_token %}<button class="second">{% icon 'check' %}Mark all as read</button></form>{% endif %}
+  <div><h1>Alerts</h1><p>Notifications about threats and reports.</p></div>
+  {% if unread_alerts %}<form method="post" class="actions">{% csrf_token %}<button class="second">Mark all as read</button></form>{% endif %}
 </header>
+<section class="panel">
 {% if page.paginator.count %}
-<ul class="card rows alerts">
-  {% for alert in page %}<li{% if not alert.read %} class="new"{% endif %}><div>{% if alert.link %}<a href="{{ alert.link }}">{{ alert.text }}</a>{% else %}<strong>{{ alert.text }}</strong>{% endif %}<span>{% if not alert.read %}New, {% endif %}{{ alert.created_at|date:"j M Y, H:i" }}</span></div></li>{% endfor %}
-</ul>
+<div class="scroll"><table class="stack">
+  <thead><tr><th>Alert</th><th>Status</th><th>Time</th></tr></thead>
+  <tbody>{% for alert in page %}<tr{% if not alert.read %} class="new"{% endif %}><td class="value">{% if alert.link %}<a href="{{ alert.link }}">{{ alert.text }}</a>{% else %}{{ alert.text }}{% endif %}</td><td data-label="Status">{% if alert.read %}Read{% else %}<span class="state info">Unread</span>{% endif %}</td><td data-label="Time" class="date">{{ alert.created_at|date:"j M Y, H:i" }}</td></tr>{% endfor %}</tbody>
+</table></div>
 {% include 'threats/_pages.html' %}
-{% else %}{% include 'threats/_empty.html' with symbol='bell' title='No alerts' text='You will hear about approved threats and news on your reports here.' %}{% endif %}
+{% else %}{% include 'threats/_empty.html' with symbol='bell' title='No alerts' text='Approved threats and updates to your reports are listed here.' %}{% endif %}
+</section>
 {% endblock %}

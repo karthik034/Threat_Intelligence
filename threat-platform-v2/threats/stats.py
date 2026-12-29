@@ -18,7 +18,7 @@ def summary(days):
     events = Event.objects.filter(created_at__gte=since)
     columns = [{'start': (first + timedelta(days=i)).isoformat(),
                 'end': min(first + timedelta(days=i + width - 1), today).isoformat(),
-                **dict.fromkeys(VERDICTS, 0)} for i in range(0, int(days), width)]
+                **dict.fromkeys(VERDICTS, 0), 'failed_logins': 0} for i in range(0, int(days), width)]
     verdicts, kinds, sources = Counter(), Counter(), Counter()
     checks = events.filter(kind=Event.Kind.CHECK)
     for created, verdict, kind, source in checks.order_by().values_list(
@@ -30,6 +30,10 @@ def summary(days):
         kinds[kind] += 1
         if verdict == Event.Verdict.MALICIOUS:
             sources[source] += 1
+    for created in events.filter(kind=Event.Kind.LOGIN_FAILED).order_by().values_list('created_at', flat=True):
+        index = (timezone.localtime(created).date() - first).days // width
+        if 0 <= index < len(columns):
+            columns[index]['failed_logins'] += 1
     before = Event.objects.filter(created_at__gte=since - timedelta(days=int(days)), created_at__lt=since)
     earlier = before.filter(kind=Event.Kind.CHECK)
     pending = Report.objects.filter(status=Report.Status.PENDING)
@@ -44,9 +48,9 @@ def summary(days):
             'total': earlier.count(), 'malicious': earlier.filter(verdict=Event.Verdict.MALICIOUS).count(),
             'failed_logins': before.filter(kind=Event.Kind.LOGIN_FAILED).count()},
         'pending_reports': pending.count(),
-        'pending': [{'id': r.pk, 'title': r.title, 'severity': r.severity, 'label': r.get_severity_display()}
+        'pending': [{'id': r.pk, 'reference': r.reference, 'title': r.title, 'severity': r.severity, 'label': r.get_severity_display()}
                     for r in pending.order_by('created_at')[:6]],
         'latest': [{'date': timezone.localtime(e.created_at).strftime('%d %b, %H:%M'), 'employee': e.username,
-                    'indicator': e.indicator, 'source': e.source}
+                    'indicator': e.indicator, 'type': e.get_indicator_type_display(), 'source': e.source}
                    for e in checks.filter(verdict=Event.Verdict.MALICIOUS)[:6]],
     }

@@ -2,24 +2,17 @@
 {% load humanize ui %}
 {% block title %}Threat feeds{% endblock %}
 {% block content %}
-<header class="head"><div><h1>Threat feeds</h1><p>Public lists of known threats, downloaded once a day and compared with everything people check. Nothing people check is sent to them.</p></div></header>
-<div class="feeds">
-{% for feed in feeds %}
-<section class="card">
-  <div class="card-head"><h2><a href="{% url 'feed' feed.pk %}">{{ feed.name }}</a></h2><span class="state {% if feed.error and feed.enabled %}rejected{% elif feed.enabled %}approved{% endif %}">{% if not feed.enabled %}Off{% elif feed.started_at %}Updating{% elif feed.error %}Problem{% else %}On{% endif %}</span></div>
-  <p class="big">{{ feed.entry_count|intcomma }}<span> entries</span></p>
-  <p>{% if feed.updated_at %}Updated {{ feed.updated_at|date:"j M Y, H:i" }}{% else %}Not downloaded yet{% endif %}</p>
-  {% if feed.error and feed.enabled %}<p class="error">{{ feed.error }}</p>{% endif %}
-  <p class="help">{{ feed.get_format_display }}{% if feed.terms %}. {{ feed.terms }}{% endif %}</p>
-  <form method="post" action="{% url 'feed_action' feed.pk %}" class="actions">{% csrf_token %}
-    {% if feed.enabled %}<button class="second" name="action" value="update">{% icon 'refresh' %}Update now</button><button class="quiet" name="action" value="disable">Turn off</button>
-    {% else %}<button class="second" name="action" value="enable">Turn on</button>{% endif %}
-  </form>
+<header class="head"><div><h1>Threat feeds</h1><p>External intelligence, updated daily and applied to every lookup. Lookups are matched locally and never sent to these providers.</p></div></header>
+<section class="panel">
+<div class="scroll"><table class="stack">
+  <thead><tr><th>Feed</th><th>Status</th><th class="number">Indicators</th><th>Last updated</th><th>Licence</th><th><span class="hidden">Actions</span></th></tr></thead>
+  <tbody>
+  {% for feed in feeds %}<tr><td class="value"><a href="{% url 'feed' feed.pk %}">{{ feed.name }}</a><small>{{ feed.get_format_display }}</small></td><td data-label="Status"><span><span class="state {% if feed.error and feed.enabled %}rejected{% elif feed.enabled %}approved{% endif %}">{% if not feed.enabled %}Disabled{% elif feed.started_at %}Updating{% elif feed.error %}Error{% else %}Active{% endif %}</span>{% if feed.error and feed.enabled %}<small>{{ feed.error }}</small>{% endif %}</span></td><td data-label="Indicators" class="number">{{ feed.entry_count|intcomma }}</td><td data-label="Last updated" class="date">{{ feed.updated_at|date:"j M Y, H:i"|default:"Never" }}</td><td data-label="Licence">{{ feed.terms|default:"Not specified" }}</td><td class="end"><form method="post" action="{% url 'feed_action' feed.pk %}">{% csrf_token %}{% if feed.enabled %}<button class="quiet" name="action" value="update" aria-label="Update {{ feed.name }}">Update</button><button class="quiet" name="action" value="disable" aria-label="Disable {{ feed.name }}">Disable</button>{% else %}<button class="quiet" name="action" value="enable" aria-label="Enable {{ feed.name }}">Enable</button>{% endif %}</form></td></tr>{% endfor %}
+  </tbody>
+</table></div>
 </section>
-{% endfor %}
-</div>
-<details class="card fold"{% if form.errors %} open{% endif %}>
-  <summary>Add another feed</summary>
-  <form method="post" class="form">{% csrf_token %}<div class="fields">{{ form.as_div }}</div><button>Add feed</button></form>
-</details>
+<section class="panel form">
+  <header><h2>Add a feed</h2></header>
+  <form method="post">{% csrf_token %}<div class="body fields">{{ form.as_div }}</div><footer class="actions"><button>Add feed</button></footer></form>
+</section>
 {% endblock %}

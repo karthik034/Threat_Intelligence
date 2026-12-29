@@ -51,9 +51,9 @@ def local_findings(kind, value):
     values = {value}
     if kind == IndicatorType.DOMAIN:
         values |= {strip_www(value), 'www.' + strip_www(value)}
-    findings = [Finding('Employee report', REPORT_SCORES[r.severity], r.title) for r in find_reports(kind, value)]
+    findings = [Finding('Internal report', REPORT_SCORES[r.severity], r.title) for r in find_reports(kind, value)]
     for name, entry in {entry.feed.name: entry for entry in feeds.find(values)}.items():
-        findings.append(Finding(name, entry.feed.score, entry.event.title if entry.event else 'On this threat list.'))
+        findings.append(Finding(name, entry.feed.score, entry.event.title if entry.event else 'Listed in this feed.'))
     return findings
 
 
@@ -74,10 +74,10 @@ def check(text):
     kind, value = parse(text)
     rule = find_rule(kind, value)
     if rule and rule.action == Rule.Action.BLOCK:
-        return Result(kind, value, Verdict.MALICIOUS, 100, 'Local blocklist', f'Matches the blocked entry {rule.value}.')
+        return Result(kind, value, Verdict.MALICIOUS, 100, 'Blocklist', f'Matches the blocked entry {rule.value}.')
 
     findings = local_findings(kind, value)
-    trusted = Finding('Local safelist', 0, f'Matches the trusted entry {rule.value}.') if rule else None
+    trusted = Finding('Allowlist', 0, f'Matches the allowed entry {rule.value}.') if rule else None
     # A trusted site such as github.com can still host a bad page, so trust doesn't cover full web addresses.
     if trusted and kind != IndicatorType.URL and not findings:
         return Result(kind, value, Verdict.SAFE, 0, trusted.source, trusted.detail)
@@ -97,9 +97,9 @@ def check(text):
     if deciding:
         return Result(kind, value, verdict, score, deciding.source, deciding.detail, findings)
     if not sources.configured():
-        detail = 'No threat sources are set up, so only the lists, reports and feeds here were checked.'
+        detail = 'No match in your threat feeds, reports or lists. External sources are not configured.'
     elif any(not f.answered for f in findings):
-        detail = 'Not enough sources answered to decide. Try again later.'
+        detail = 'Not enough sources responded to reach a verdict. Try again later.'
     else:
-        detail = 'None of the threat sources know this one.'
-    return Result(kind, value, verdict, score, 'Local data' if not findings else 'All sources', detail, findings)
+        detail = 'No intelligence source holds information about this indicator.'
+    return Result(kind, value, verdict, score, 'Internal sources' if not findings else 'All sources', detail, findings)

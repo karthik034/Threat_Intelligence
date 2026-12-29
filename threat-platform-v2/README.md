@@ -1,6 +1,6 @@
 # Threat Intelligence Sharing Platform, version 2
 
-Employees check whether a domain, IP address, web address or file hash is safe, and report threats to each other. Every check goes into a log that all employees can see. Administrators see a live dashboard, choose public threat feeds, review reports, manage the blocklist and safelist, manage employees and see failed logins.
+A web platform for looking up domains, IP addresses, URLs and file hashes, and for sharing threat reports inside an organisation. Every lookup is recorded in an activity log. Administrators have a dashboard and manage threat feeds, report reviews, block and allow lists, users and failed sign-ins.
 
 ## Start it on Windows
 
@@ -10,7 +10,7 @@ Employees check whether a domain, IP address, web address or file hash is safe, 
 
 After you replace the files with a newer version, run `run.bat` again. It updates the database and adds new settings to `.env`. Your data is kept.
 
-The Guide page inside the app shows employees and administrators how to use it.
+The user guide inside the app covers daily use and administration.
 
 ## Settings
 
@@ -18,8 +18,9 @@ Settings are in `.env`, which `run.bat` creates. Never share or commit this file
 
 - Threat sources: each one is used only when its key is filled in. Without any, the threat feeds, local lists and reports are still checked. Whatever people check is sent to these services.
   - `MALTIVERSE_API_KEY`: a key from your own [Maltiverse](https://maltiverse.com/) account.
-  - `VIRUSTOTAL_API_KEY`: a [VirusTotal](https://www.virustotal.com/) key. The free one allows 500 requests a day and 4 a minute, and [isn't for commercial products or most business use](https://docs.virustotal.com/docs/public-vs-premium-api).
-  - `URLHAUS_AUTH_KEY`: a free key from [abuse.ch](https://auth.abuse.ch/).
+  - `VIRUSTOTAL_API_KEY`: a [VirusTotal](https://www.virustotal.com/) key. The free public API [must not be used in commercial products or services](https://docs.virustotal.com/docs/public-vs-premium-api), so commercial use needs the Premium API.
+  - `URLHAUS_AUTH_KEY`: a key from [abuse.ch](https://auth.abuse.ch/). Commercial use [may require a paid subscription](https://urlhaus.abuse.ch/api/).
+- `ORGANISATION_NAME`: your organisation's name, shown in the menu and on the sign-in page.
 - `MISP_URL` and `MISP_KEY`: your MISP server and a key for it. The key needs permission to add events if you want to share reports, and to publish if `MISP_PUBLISH` is `True`. By default, shared reports are visible only to your own organisation on that server and are not published.
 - `DB_ENGINE`: `sqlite` needs no setup. For MySQL 8.0.11 or newer, create an empty database called `threat_v2`, set this to `mysql` and fill in the other `DB_` settings.
 
@@ -30,16 +31,15 @@ These public lists are downloaded once a day while the app is running, and need 
 | Feed | Type | Terms |
 |---|---|---|
 | [Infoblox Threat Intelligence](https://github.com/infobloxopen/threat-intelligence) | MISP feed | CC BY 4.0 |
-| [CIRCL OSINT](https://www.circl.lu/doc/misp/feed-osint/) | MISP feed | Public feed by CIRCL |
-| [Botvrij.eu](https://www.botvrij.eu/) | MISP feed | Public feed by Botvrij.eu |
+| [CIRCL OSINT](https://www.circl.lu/doc/misp/feed-osint/) | MISP feed | TLP:CLEAR, so sharing is allowed. CIRCL doesn't state a separate licence |
+| [Botvrij.eu](https://www.botvrij.eu/) | MISP feed | Off by default. Free for commercial use, but resale is not allowed, on its own or in a larger package |
 | [IPsum](https://github.com/stamparm/ipsum) | Text list | Public domain |
-| [OpenPhish](https://openphish.com/) | Text list | Off by default. Non-commercial use only |
 
 To update them yourself, for example from a scheduled task, run `manage.py update_feeds` and set `AUTO_UPDATE_FEEDS=False` in `.env`.
 
 ## API
 
-Create a key on the API keys page, which also lists every request. For example:
+Create a key on the API access page, which also lists every request. For example:
 
     curl http://127.0.0.1:8000/api/v1/check -H "Authorization: Bearer YOUR_KEY" -H "Content-Type: application/json" -d "{\"indicator\": \"example.com\"}"
 
@@ -65,7 +65,7 @@ Each source gives a score from 0 (no known threats) to 100. The highest one coun
 - Below 30: safe, if at least one source has information about it
 - No information, or no source answered: unverified, never safe
 
-A blocklist entry always means malicious. A safelist entry means safe for that domain, IP address or file, but not for single pages on it.
+A blocklist entry always means malicious. An allowlist entry means safe for that domain, IP address or file, but not for single pages on it.
 
 ## Bring over data from the original app
 

@@ -8,10 +8,18 @@ function startApp() {
     document.querySelector('.side').classList.toggle('open', open);
   });
 
+  const account = document.querySelector('.account');
+  if (account) {
+    document.addEventListener('click', (event) => { if (!account.contains(event.target)) account.open = false; });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && account.open) { account.open = false; account.querySelector('summary').focus(); }
+    });
+  }
+
   const theme = document.querySelector('[data-theme-switch]');
   if (theme) {
     const dark = () => (root.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark';
-    const label = () => { theme.querySelector('span').textContent = dark() ? 'Light mode' : 'Dark mode'; };
+    const label = () => { theme.querySelector('span').textContent = dark() ? 'Light theme' : 'Dark theme'; };
     label();
     theme.addEventListener('click', () => {
       root.dataset.theme = dark() ? 'light' : 'dark';
@@ -28,7 +36,7 @@ function startApp() {
       await navigator.clipboard.writeText(document.getElementById(button.dataset.copy).textContent);
       label.textContent = 'Copied';
     } catch {
-      label.textContent = 'Select and copy it yourself';
+      label.textContent = 'Copying is blocked';
     }
     setTimeout(() => { label.textContent = 'Copy'; }, 2500);
   });

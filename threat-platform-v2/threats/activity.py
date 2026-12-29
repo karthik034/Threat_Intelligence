@@ -14,7 +14,7 @@ def record_check(user, value, ip):
         indicator=result.value, verdict=result.verdict, score=result.score, source=result.source,
         detail=result.detail[:255], ip_address=ip, created_at=timezone.now())
     if result.verdict == Event.Verdict.MALICIOUS:
-        notify_admins(f'{user.username} checked something malicious: {result.value}',
+        notify_admins(f'{user.username} looked up a malicious indicator: {result.value}',
                       reverse('log') + '?verdict=malicious', exclude=user)
     return result
 
@@ -22,6 +22,6 @@ def record_check(user, value, ip):
 def submit_report(form, user):
     form.instance.reported_by = user
     report = form.save()
-    notify_admins(f'{user.username} reported a threat: {report.title}',
+    notify_admins(f'{user.username} submitted a threat report: {report.title}',
                   reverse('report', args=[report.pk]), exclude=user)
     return report

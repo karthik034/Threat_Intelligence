@@ -1,33 +1,34 @@
 {% extends 'base.html' %}
 {% load ui %}
-{% block title %}API keys{% endblock %}
+{% block title %}API access{% endblock %}
 {% block content %}
-<header class="head"><div><h1>API keys</h1><p>Let your own scripts and tools use this platform. A key can do what you can do, so keep it secret.</p></div></header>
-{% if new_key %}<section class="card attention" role="status"><h2>Your new key</h2><p>Copy it now. It can't be shown again.</p><p class="copy"><code id="new-key">{{ new_key }}</code><button type="button" class="second" data-copy="new-key">{% icon 'copy' %}<span>Copy</span></button></p></section>{% endif %}
-<section class="card">
-  <h2>Create a key</h2>
-  <form method="post" class="add">{% csrf_token %}{{ form.as_div }}<button>{% icon 'plus' %}Create key</button></form>
+<header class="head"><div><h1>API access</h1><p>Connect your security tools and scripts. An API key has the same permissions as your account.</p></div></header>
+{% if new_key %}<section class="panel info" role="status"><header><h2>API key created</h2></header><div class="body"><p>Copy this key now. It will not be shown again.</p><p class="copy"><code id="new-key">{{ new_key }}</code><button type="button" class="second" data-copy="new-key">{% icon 'copy' %}<span>Copy</span></button></p></div></section>{% endif %}
+<section class="panel">
+  <header><h2>API keys</h2></header>
+  <form method="post" class="add body">{% csrf_token %}{{ form.as_div }}<button>Create key</button></form>
+  {% if keys %}<div class="scroll"><table class="stack">
+    <thead><tr><th>Name</th><th>Prefix</th><th>Created</th><th>Last used</th><th><span class="hidden">Actions</span></th></tr></thead>
+    <tbody>{% for key in keys %}<tr><td class="value"><strong>{{ key.name }}</strong></td><td data-label="Prefix"><code>{{ key.hint }}</code></td><td data-label="Created" class="date">{{ key.created_at|date:"j M Y" }}</td><td data-label="Last used" class="date">{{ key.last_used_at|date:"j M Y, H:i"|default:"Never" }}</td><td class="end"><form method="post" action="{% url 'api_key_delete' key.pk %}" data-confirm="Revoke the API key {{ key.name }}? Clients that use it will lose access." data-confirm-button="Revoke">{% csrf_token %}<button class="quiet danger" aria-label="Revoke {{ key.name }}">Revoke</button></form></td></tr>{% endfor %}</tbody>
+  </table></div>{% endif %}
 </section>
-{% if keys %}<div class="sheet"><table class="stack">
-  <thead><tr><th>Name</th><th>Starts with</th><th>Created</th><th>Last used</th><th><span class="hidden">Action</span></th></tr></thead>
-  <tbody>{% for key in keys %}<tr><td class="value"><strong>{{ key.name }}</strong></td><td data-label="Starts with"><code>{{ key.hint }}</code></td><td data-label="Created" class="date">{{ key.created_at|date:"j M Y" }}</td><td data-label="Last used" class="date">{{ key.last_used_at|date:"j M Y, H:i"|default:"Never" }}</td><td class="end"><form method="post" action="{% url 'api_key_delete' key.pk %}" data-confirm="Delete the key {{ key.name }}? Anything that uses it stops working." data-confirm-button="Delete">{% csrf_token %}<button class="quiet danger" aria-label="Delete {{ key.name }}">Delete</button></form></td></tr>{% endfor %}</tbody>
-</table></div>{% endif %}
-<section class="card">
-  <h2>How to use it</h2>
-  <p>Send the key with each request. The limit is 60 requests a minute.</p>
+<section class="panel">
+  <header><h2>Reference</h2></header>
+  <div class="body">
+  <dl class="facts"><dt>Base URL</dt><dd><code>{{ base }}</code></dd><dt>Authentication</dt><dd><code>Authorization: Bearer YOUR_KEY</code></dd><dt>Rate limit</dt><dd>60 requests per minute</dd></dl>
+  <h3>Example request</h3>
   <div class="code"><pre><code id="example">curl {{ base }}check \
   -H "Authorization: Bearer YOUR_KEY" \
   -H "Content-Type: application/json" \
   -d '{"indicator": "example.com"}'</code></pre><button type="button" class="second" data-copy="example">{% icon 'copy' %}<span>Copy</span></button></div>
-  <h3>Requests</h3>
-  <p class="help">Every address starts with <code>{{ base }}</code></p>
-  <ul class="rows calls">
-    <li><code>POST check</code><span>Checks an <code>indicator</code> and adds it to the shared log.</span></li>
-    <li><code>GET reports</code><span>Lists the threat reports you can see.</span></li>
-    <li><code>POST reports</code><span>Sends a report. Needs <code>indicator</code>, <code>title</code> and <code>description</code>. Can include <code>severity</code> and <code>tags</code>.</span></li>
-    <li><code>GET log</code><span>Lists the shared log. Filters: <code>q</code>, <code>verdict</code>, <code>kind</code>, <code>source</code>, <code>start</code>, <code>end</code>.</span></li>
-    <li><code>GET indicators</code><span>Lists everything on the blocklist or in an approved report, for example to load into a firewall.</span></li>
-    <li><code>GET stats</code><span>Dashboard figures for <code>days</code> 7, 30 or 90. Administrators only.</span></li>
-  </ul>
+  </div>
+  <table class="stack"><thead><tr><th>Endpoint</th><th>Description</th><th>Parameters</th></tr></thead><tbody>
+    <tr><td class="value"><code>POST check</code></td><td data-label="Description">Look up an indicator</td><td data-label="Parameters"><code>indicator</code></td></tr>
+    <tr><td class="value"><code>GET reports</code></td><td data-label="Description">List threat reports</td><td data-label="Parameters"><code>page</code></td></tr>
+    <tr><td class="value"><code>POST reports</code></td><td data-label="Description">Submit a threat report</td><td data-label="Parameters"><code>indicator, title, description, severity, tags</code></td></tr>
+    <tr><td class="value"><code>GET log</code></td><td data-label="Description">List lookup activity</td><td data-label="Parameters"><code>q, verdict, kind, source, start, end, page</code></td></tr>
+    <tr><td class="value"><code>GET indicators</code></td><td data-label="Description">Blocklist entries and approved reports, for firewalls and SIEM tools</td><td data-label="Parameters"><code>page</code></td></tr>
+    <tr><td class="value"><code>GET stats</code></td><td data-label="Description">Dashboard figures, administrators only</td><td data-label="Parameters"><code>days</code> (7, 30 or 90)</td></tr>
+  </tbody></table>
 </section>
 {% endblock %}

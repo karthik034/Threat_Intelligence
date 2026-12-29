@@ -23,7 +23,7 @@ class LoginForm(AuthenticationForm):
             kind=Event.Kind.LOGIN_FAILED, ip_address=ip, created_at__gte=timezone.now() - WINDOW)
         if (recent.filter(username__iexact=username).count() >= MAX_PER_ACCOUNT
                 or recent.count() >= MAX_PER_ADDRESS):
-            raise forms.ValidationError('Too many failed logins. Try again in 15 minutes.')
+            raise forms.ValidationError('Too many failed sign-in attempts. Try again in 15 minutes.')
         return super().clean()
 
 
@@ -32,7 +32,7 @@ class IndicatorField(forms.CharField):
 
     def __init__(self, **kwargs):
         kwargs.setdefault('max_length', 3000)
-        kwargs.setdefault('label', 'Domain, IP address, web address or file hash')
+        kwargs.setdefault('label', 'Domain, IP address, URL or file hash')
         super().__init__(**kwargs)
 
     def clean(self, value):
@@ -48,7 +48,7 @@ class CheckForm(forms.Form):
 
 class LogFilterForm(forms.Form):
     q = forms.CharField(required=False, max_length=200, label='Search')
-    verdict = forms.ChoiceField(required=False, label='Result', choices=[('', 'All'), *Event.Verdict.choices])
+    verdict = forms.ChoiceField(required=False, label='Verdict', choices=[('', 'All'), *Event.Verdict.choices])
     kind = forms.ChoiceField(required=False, label='Type', choices=[('', 'All'), *IndicatorType.choices])
     source = forms.CharField(required=False, max_length=50, widget=forms.HiddenInput)
     start = forms.DateField(required=False, label='From', widget=forms.DateInput(attrs={'type': 'date'}))
@@ -57,7 +57,7 @@ class LogFilterForm(forms.Form):
 
 class RuleForm(forms.Form):
     indicator = IndicatorField(label='Domain, IP address or file hash')
-    action = forms.ChoiceField(label='List', choices=[('block', 'Blocklist'), ('allow', 'Safelist')])
+    action = forms.ChoiceField(label='List', choices=[('block', 'Blocklist'), ('allow', 'Allowlist')])
     include_subdomains = forms.BooleanField(
         required=False, label='Include subdomains', help_text='Applies to domains only.')
     note = forms.CharField(required=False, max_length=200)
@@ -65,7 +65,7 @@ class RuleForm(forms.Form):
     def clean_indicator(self):
         kind, value = self.cleaned_data['indicator']
         if kind == IndicatorType.URL:
-            raise forms.ValidationError('Lists hold whole domains, not single pages. Enter the domain only.')
+            raise forms.ValidationError('Lists apply to whole domains, not single pages. Enter the domain only.')
         if kind == IndicatorType.DOMAIN:
             value = strip_www(value)
         if Rule.objects.filter(value=value).exists():
@@ -79,9 +79,10 @@ class ReportForm(forms.ModelForm):
     class Meta:
         model = Report
         fields = ['title', 'indicator', 'severity', 'description', 'tags']
-        labels = {'description': 'What happened?'}
+        labels = {'description': 'Description'}
         widgets = {'description': forms.Textarea(attrs={'rows': 6})}
-        help_texts = {'tags': 'Separate tags with commas, for example: phishing, email'}
+        help_texts = {'tags': 'Separate tags with commas, for example phishing, email.',
+            'description': 'How it was found, who was affected and any action taken.'}
 
     field_order = ['indicator', 'title', 'severity', 'description', 'tags']
 
@@ -112,7 +113,7 @@ class FeedForm(forms.ModelForm):
 
 
 class ApiKeyForm(forms.Form):
-    name = forms.CharField(max_length=100, label='What is the key for?')
+    name = forms.CharField(max_length=100, label='Key name')
 
 
 class CommentForm(forms.ModelForm):
@@ -124,9 +125,9 @@ class CommentForm(forms.ModelForm):
 
 
 class ReviewForm(forms.Form):
-    decision = forms.ChoiceField(choices=[('approved', 'Approve and share'), ('rejected', 'Reject')])
-    note = forms.CharField(required=False, max_length=500, label='Note for the reporter')
-    add_to_blocklist = forms.BooleanField(required=False, label='Also add to the blocklist')
+    decision = forms.ChoiceField(choices=[('approved', 'Approve'), ('rejected', 'Reject')])
+    note = forms.CharField(required=False, max_length=500, label='Note to the reporter')
+    add_to_blocklist = forms.BooleanField(required=False, label='Add to the blocklist')
 
     def __init__(self, *args, report, **kwargs):
         super().__init__(*args, **kwargs)
@@ -135,9 +136,10 @@ class ReviewForm(forms.Form):
             del self.fields['add_to_blocklist']
 
 
-DETAILS = ['first_name', 'last_name', 'email', 'phone', 'address', 'department', 'salary', 'job_description']
+# The original app also stored home addresses and salaries. They stay in the database but aren't shown here.
+DETAILS = ['first_name', 'last_name', 'email', 'phone', 'department', 'job_description']
 STAFF_LABELS = {'is_staff': 'Administrator'}
-STAFF_HELP = {'is_staff': 'Can manage employees and see failed logins.'}
+STAFF_HELP = {'is_staff': 'Can review reports and manage feeds, lists and users.'}
 
 
 def short_password_help(form):
@@ -161,7 +163,7 @@ class EmployeeCreateForm(BaseUserCreationForm):
     class Meta:
         model = User
         fields = ['username', *DETAILS, 'is_staff']
-        labels = STAFF_LABELS
+        labels = {**STAFF_LABELS, 'job_description': 'Job title'}
         help_texts = STAFF_HELP
 
     def clean_username(self):
@@ -179,5 +181,5 @@ class EmployeeEditForm(forms.ModelForm):
     class Meta:
         model = User
         fields = [*DETAILS, 'is_staff', 'is_active']
-        labels = {**STAFF_LABELS, 'is_active': 'Can log in'}
-        help_texts = {**STAFF_HELP, 'is_active': ''}
+        labels = {**STAFF_LABELS, 'job_description': 'Job title', 'is_active': 'Active'}
+        help_texts = {**STAFF_HELP, 'is_active': 'Inactive users cannot sign in.'}

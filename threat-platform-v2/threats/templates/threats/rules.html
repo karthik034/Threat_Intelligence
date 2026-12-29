@@ -1,23 +1,25 @@
 {% extends 'base.html' %}
 {% load ui %}
-{% block title %}Blocklist and safelist{% endblock %}
+{% block title %}Block and allow lists{% endblock %}
 {% block content %}
-<header class="head"><div><h1>Blocklist and safelist</h1><p>Your own decisions. The blocklist always wins over every other source.</p></div></header>
-<section class="card">
-  <h2>Add an entry</h2>
-  <form method="post" class="add">{% csrf_token %}{{ form.as_div }}<button>{% icon 'plus' %}Add</button></form>
+<header class="head"><div><h1>Block and allow lists</h1><p>Entries set by your organisation. A blocklist entry overrides every other source.</p></div></header>
+<section class="panel">
+  <header><h2>Add an entry</h2></header>
+  <form method="post" class="add body">{% csrf_token %}{{ form.as_div }}<button>Add entry</button></form>
 </section>
-<div class="bar">
-  <nav class="tabs" aria-label="List"><a href="?q={{ q|urlencode }}"{% if not list %} aria-current="true"{% endif %}>All</a><a href="?list=block&amp;q={{ q|urlencode }}"{% if list == 'block' %} aria-current="true"{% endif %}>Blocklist</a><a href="?list=allow&amp;q={{ q|urlencode }}"{% if list == 'allow' %} aria-current="true"{% endif %}>Safelist</a></nav>
-  <form class="find" method="get" role="search">{% if list %}<input type="hidden" name="list" value="{{ list }}">{% endif %}<label class="hidden" for="q">Search entries</label><input id="q" name="q" type="search" value="{{ q }}" placeholder="Search entries"><button class="second">Search</button></form>
-</div>
-{% if page.paginator.count %}
-<div class="sheet"><table class="stack">
-  <thead><tr><th>Entry</th><th>List</th><th>Subdomains</th><th>Note</th><th>Added by</th><th><span class="hidden">Action</span></th></tr></thead>
-  <tbody>
-  {% for rule in page %}<tr><td class="value"><strong>{{ rule.value }}</strong><small>{{ rule.get_indicator_type_display }}</small></td><td data-label="List"><span class="tag {% if rule.action == 'block' %}malicious{% else %}safe{% endif %}">{% if rule.action == 'block' %}Blocklist{% else %}Safelist{% endif %}</span></td><td data-label="Subdomains">{% if rule.indicator_type == 'domain' %}{{ rule.include_subdomains|yesno:"Included,Not included" }}{% else %}Does not apply{% endif %}</td><td data-label="Note">{{ rule.note|default:"None" }}</td><td data-label="Added by">{{ rule.created_by.username|default:"Not recorded" }}</td><td class="end"><form method="post" action="{% url 'rule_delete' rule.pk %}" data-confirm="Remove {{ rule.value }} from the {% if rule.action == 'block' %}blocklist{% else %}safelist{% endif %}?" data-confirm-button="Remove">{% csrf_token %}<button class="quiet danger" aria-label="Remove {{ rule.value }}">Remove</button></form></td></tr>{% endfor %}
-  </tbody>
-</table></div>
-{% include 'threats/_pages.html' %}
-{% else %}{% include 'threats/_empty.html' with symbol='shield' title='No entries found' text='Add one above, or try another search.' %}{% endif %}
+<section class="panel">
+  <div class="bar">
+    <nav class="tabs" aria-label="List"><a href="?q={{ q|urlencode }}"{% if not list %} aria-current="true"{% endif %}>All</a><a href="?list=block&amp;q={{ q|urlencode }}"{% if list == 'block' %} aria-current="true"{% endif %}>Blocklist</a><a href="?list=allow&amp;q={{ q|urlencode }}"{% if list == 'allow' %} aria-current="true"{% endif %}>Allowlist</a></nav>
+    <form class="find" method="get" role="search">{% if list %}<input type="hidden" name="list" value="{{ list }}">{% endif %}{% icon 'search' %}<label class="hidden" for="q">Search entries</label><input id="q" name="q" type="search" value="{{ q }}" placeholder="Search entries"></form>
+  </div>
+  {% if page.paginator.count %}
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Entry</th><th>Type</th><th>List</th><th>Subdomains</th><th>Note</th><th>Added by</th><th><span class="hidden">Actions</span></th></tr></thead>
+    <tbody>
+    {% for rule in page %}<tr><td class="value"><strong>{{ rule.value }}</strong></td><td data-label="Type">{{ rule.get_indicator_type_display }}</td><td data-label="List"><span class="state {% if rule.action == 'block' %}rejected{% else %}approved{% endif %}">{% if rule.action == 'block' %}Blocked{% else %}Allowed{% endif %}</span></td><td data-label="Subdomains">{% if rule.indicator_type == 'domain' %}{{ rule.include_subdomains|yesno:"Included,Not included" }}{% else %}N/A{% endif %}</td><td data-label="Note">{{ rule.note }}</td><td data-label="Added by">{{ rule.created_by.username|default:"System" }}</td><td class="end"><form method="post" action="{% url 'rule_delete' rule.pk %}" data-confirm="Remove {{ rule.value }} from the {% if rule.action == 'block' %}blocklist{% else %}allowlist{% endif %}?" data-confirm-button="Remove">{% csrf_token %}<button class="quiet danger" aria-label="Remove {{ rule.value }}">Remove</button></form></td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+  {% include 'threats/_pages.html' %}
+  {% else %}{% include 'threats/_empty.html' with symbol='shield' title='No entries found' text='Entries that match the selected list and search are listed here.' %}{% endif %}
+</section>
 {% endblock %}

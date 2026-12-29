@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
 {% load ui %}
-{% block title %}You can't open this page{% endblock %}
-{% block content %}<div class="empty page">{% icon 'lock' %}<h1>You can't open this page</h1><p>Only administrators can use it. Ask one if you need access.</p><a class="button" href="/">Go to the start page</a></div>{% endblock %}
-{% block outside %}<div class="empty page">{% icon 'lock' %}<h1>You can't open this page</h1><p>Only administrators can use it. Ask one if you need access.</p><a class="button" href="/">Go to the start page</a></div>{% endblock %}
+{% block title %}Access denied{% endblock %}
+{% block content %}<div class="empty page">{% icon 'lock' %}<h1>Access denied</h1><p>This page requires administrator permissions. Contact your administrator to request access.</p><a class="button" href="/">Return to the start page</a></div>{% endblock %}
+{% block outside %}<div class="empty page">{% icon 'lock' %}<h1>Access denied</h1><p>This page requires administrator permissions. Contact your administrator to request access.</p><a class="button" href="/">Return to the start page</a></div>{% endblock %}

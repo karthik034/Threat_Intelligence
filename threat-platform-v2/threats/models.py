@@ -18,7 +18,7 @@ class User(AbstractUser):
 class IndicatorType(models.TextChoices):
     DOMAIN = 'domain', 'Domain'
     IP = 'ip', 'IP address'
-    URL = 'url', 'Web address'
+    URL = 'url', 'URL'
     HASH = 'hash', 'File hash'
 
 
@@ -42,8 +42,8 @@ class Rule(models.Model):
 
 class Event(models.Model):
     class Kind(models.TextChoices):
-        CHECK = 'domain_check', 'Check'
-        LOGIN_FAILED = 'login_failed', 'Failed login'
+        CHECK = 'domain_check', 'Lookup'
+        LOGIN_FAILED = 'login_failed', 'Failed sign-in'
 
     class Verdict(models.TextChoices):
         MALICIOUS = 'malicious', 'Malicious'
@@ -77,7 +77,7 @@ class Report(models.Model):
         CRITICAL = 'critical', 'Critical'
 
     class Status(models.TextChoices):
-        PENDING = 'pending', 'Waiting for review'
+        PENDING = 'pending', 'Pending review'
         APPROVED = 'approved', 'Approved'
         REJECTED = 'rejected', 'Rejected'
 
@@ -99,6 +99,10 @@ class Report(models.Model):
 
     class Meta:
         ordering = ['-created_at', '-id']
+
+    @property
+    def reference(self):
+        return f'TR-{self.pk:04d}'
 
     @property
     def tag_list(self):
@@ -133,7 +137,7 @@ class Feed(models.Model):
         TEXT = 'text', 'Text list'
 
     name = models.CharField(max_length=100, unique=True)
-    url = models.URLField(max_length=500, verbose_name='Address')
+    url = models.URLField(max_length=500, verbose_name='URL')
     format = models.CharField(max_length=5, choices=Format.choices, default=Format.MISP)
     terms = models.CharField(max_length=200, blank=True)
     enabled = models.BooleanField(default=True)

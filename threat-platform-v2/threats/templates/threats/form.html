@@ -1,12 +1,12 @@
 {% extends 'base.html' %}
 {% load ui %}
 {% block content %}
-{% if back %}<a class="back" href="{% url back %}">{% icon 'back' %}{{ back_label }}</a>{% endif %}
-<header class="head"><div><h1>{{ title }}</h1>{% if intro %}<p>{{ intro }}</p>{% endif %}</div>{% if employee and employee != user %}<div class="actions"><a class="button second" href="{% url 'employee_password' employee.pk %}">{% icon 'lock' %}Reset password</a></div>{% endif %}</header>
-<form method="post" class="form" data-busy="Saving">{% csrf_token %}
-  {{ form.non_field_errors }}
-  {% if sections %}{% for name, fields in sections %}<fieldset class="card"><legend>{{ name }}</legend><div class="fields">{% for field in fields %}{% include 'django/forms/field.html' %}{% endfor %}</div></fieldset>{% endfor %}
-  {% else %}<div class="card">{{ form.as_div }}</div>{% endif %}
-  <p class="actions"><button>{{ button }}</button>{% if back %}<a class="button quiet" href="{% url back %}">Cancel</a>{% endif %}</p>
+{% if back %}<nav class="crumbs" aria-label="Breadcrumb"><a href="{% url back %}">{{ back_label }}</a><span>{{ title }}</span></nav>{% endif %}
+<header class="head"><div><h1>{{ title }}</h1>{% if intro %}<p>{{ intro }}</p>{% endif %}</div>{% if employee and employee != user %}<div class="actions"><a class="button second" href="{% url 'employee_password' employee.pk %}">Reset password</a></div>{% endif %}</header>
+<form method="post" class="panel form" data-busy="Saving">{% csrf_token %}
+  {% if form.non_field_errors %}<div class="body">{{ form.non_field_errors }}</div>{% endif %}
+  {% if sections %}{% for name, fields in sections %}<fieldset><legend>{{ name }}</legend><div class="fields">{% for field in fields %}{% include 'django/forms/field.html' %}{% endfor %}</div></fieldset>{% endfor %}
+  {% else %}<div class="body">{{ form.as_div }}</div>{% endif %}
+  <footer class="actions"><button>{{ button }}</button>{% if back %}<a class="button quiet" href="{% url back %}">Cancel</a>{% endif %}</footer>
 </form>
 {% endblock %}

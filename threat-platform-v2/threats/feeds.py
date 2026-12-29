@@ -2,6 +2,7 @@
 import hashlib
 import json
 import logging
+import re
 import threading
 import uuid
 from datetime import date, datetime, timedelta, timezone as tz
@@ -28,15 +29,13 @@ DEFAULT_FEEDS = [
      'url': 'https://raw.githubusercontent.com/infobloxopen/threat-intelligence/main/indicators/misp',
      'terms': 'CC BY 4.0, by Infoblox'},
     {'name': 'CIRCL OSINT', 'format': 'misp', 'enabled': True, 'score': 80,
-     'url': 'https://www.circl.lu/doc/misp/feed-osint', 'terms': 'Public feed by CIRCL, Luxembourg'},
-    {'name': 'Botvrij.eu', 'format': 'misp', 'enabled': True, 'score': 80,
-     'url': 'https://www.botvrij.eu/data/feed-osint', 'terms': 'Public feed by Botvrij.eu'},
+     'url': 'https://www.circl.lu/doc/misp/feed-osint', 'terms': 'TLP:CLEAR, by CIRCL Luxembourg'},
+    # Off because its terms don't allow reselling the data, on its own or in a larger package.
+    {'name': 'Botvrij.eu', 'format': 'misp', 'enabled': False, 'score': 80,
+     'url': 'https://www.botvrij.eu/data/feed-osint', 'terms': 'Free for commercial use. Resale is not allowed'},
     {'name': 'IPsum', 'format': 'text', 'enabled': True, 'score': 75,
      'url': 'https://raw.githubusercontent.com/stamparm/ipsum/master/levels/5.txt',
-     'terms': 'Public domain. IP addresses found on 5 or more blocklists'},
-    {'name': 'OpenPhish', 'format': 'text', 'enabled': False, 'score': 80,
-     'url': 'https://raw.githubusercontent.com/openphish/public_feed/refs/heads/main/feed.txt',
-     'terms': 'Non-commercial use only'},
+     'terms': 'Public domain. IP addresses on 5 or more blocklists'},
 ]
 
 # MISP attribute types, with the position of the useful part in combined values such as "domain|ip".
@@ -94,6 +93,14 @@ def event_values(event):
             yield from (parts[i] for i in TYPES[attribute['type']] if i < len(parts))
 
 
+def readable(title):
+    """Turn a file name such as "lost_parcel_20261210_iocs" into "Lost parcel"."""
+    if ' ' in title or '_' not in title:
+        return title
+    words = re.sub(r'(_\d{8}|_iocs?)+$', '', title).replace('_', ' ').strip()
+    return words[:1].upper() + words[1:] if words else title
+
+
 def load_misp(feed):
     manifest = json.loads(download(f'{feed.url}/manifest.json'))
     listed = {}
@@ -109,7 +116,7 @@ def load_misp(feed):
             continue
         try:
             data = json.loads(download(f'{feed.url}/{key}.json'))['Event']
-            title = str(data.get('info') or 'Untitled')[:300]
+            title = readable(str(data.get('info') or 'Untitled'))[:300]
             tags = ', '.join(str(tag['name']) for tag in data.get('Tag') or [])[:500]
             values = list(event_values(data))
         except (FeedError, ValueError, KeyError, TypeError, AttributeError) as error:

@@ -8,7 +8,7 @@ from .models import IndicatorType
 LABEL = re.compile(r'(?!-)[a-z0-9_-]{1,63}(?<!-)')
 HASH = re.compile(r'[0-9a-f]{32}|[0-9a-f]{40}|[0-9a-f]{64}')
 HASH_NAMES = {32: 'md5', 40: 'sha1', 64: 'sha256'}
-INVALID = 'Enter a valid domain, IP address, web address or file hash.'
+INVALID = 'Enter a valid domain, IP address, URL or file hash.'
 
 
 def normalize_domain(host):
@@ -52,7 +52,7 @@ def parse(text):
     except ValueError:
         raise ValueError(INVALID) from None
     if parts.scheme not in ('http', 'https'):
-        raise ValueError('Only http and https web addresses can be checked.')
+        raise ValueError('Only http and https URLs can be checked.')
     kind, host = normalize_host(parts.hostname or '')
     if parts.path in ('', '/') and not parts.query and port is None:
         return kind, host
@@ -62,7 +62,7 @@ def parse(text):
         netloc += f':{port}'
     url = urlunsplit((parts.scheme, netloc, parts.path or '/', parts.query, ''))
     if len(url) > 2048:
-        raise ValueError('This web address is too long to check.')
+        raise ValueError('This URL is too long to check.')
     return IndicatorType.URL, url
 
 

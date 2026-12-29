@@ -95,7 +95,7 @@ class AccessTests(Base):
         for _ in range(5):
             self.client.post(reverse('login'), {'username': 'ravi', 'password': 'nope'})
         response = self.client.post(reverse('login'), {'username': 'ravi', 'password': PASSWORD})
-        self.assertContains(response, 'Too many failed logins')
+        self.assertContains(response, 'Too many failed sign-in')
         self.assertNotIn('_auth_user_id', self.client.session)
 
     def test_new_employee_must_change_password(self):
@@ -311,6 +311,14 @@ class RuleTests(Base):
         self.assertEqual(self.client.post(reverse('rule_delete', args=[Rule.objects.first().pk])).status_code, 403)
 
 
+class OrganisationTests(TestCase):
+    @override_settings(ORGANISATION_NAME='Example Corporation')
+    def test_name_is_shown(self):
+        self.assertContains(self.client.get('/login/'), 'Example Corporation')
+        self.client.force_login(User.objects.create_user('ann', password='x'))
+        self.assertContains(self.client.get('/check/'), 'Example Corporation')
+
+
 class ReportTests(Base):
     def setUp(self):
         super().setUp()
@@ -347,7 +355,7 @@ class ReportTests(Base):
         self.assertEqual({a.user.username for a in Alert.objects.filter(text__contains='Fake bank')},
                          {'boss', 'ravi', 'asha'})
         result = check('www.evil.org')
-        self.assertEqual((result.verdict, result.score, result.source), ('malicious', 85, 'Employee report'))
+        self.assertEqual((result.verdict, result.score, result.source), ('malicious', 85, 'Internal report'))
         self.assertEqual(check('http://evil.org/x').verdict, 'malicious')
         self.client.force_login(self.asha)
         self.client.post(self.url, {'text': 'Same here <b>'})
@@ -362,7 +370,7 @@ class ReportTests(Base):
     def test_approval_can_block(self):
         Rule.objects.create(value='evil.org', action='allow')
         self.review(decision='approved', add_to_blocklist='on')
-        self.assertEqual(check('a.evil.org').source, 'Local blocklist')
+        self.assertEqual(check('a.evil.org').source, 'Blocklist')
 
     def test_invalid_review_changes_nothing(self):
         self.review(decision='maybe')
@@ -477,6 +485,11 @@ class FeedTests(Base):
             self.assertTrue(feed.error)
             self.assertEqual(feed.entry_count, 2)
 
+    def test_titles_made_from_file_names(self):
+        for title, want in (('lost_parcel_20261210_iocs', 'Lost parcel'), ('APT_x report', 'APT_x report'),
+                            ('plain', 'plain'), ('_20261210', '_20261210')):
+            self.assertEqual(feeds.readable(title), want)
+
     def test_running_update_is_not_started_twice(self):
         Feed.objects.filter(pk=self.feed.pk).update(started_at=timezone.now())
         self.assertFalse(self.update())
@@ -555,17 +568,17 @@ class ApiTests(Base):
 class PageTests(Base):
     def test_guide_fits_the_role(self):
         self.client.force_login(self.ravi)
-        self.assertNotContains(self.client.get(reverse('guide')), 'Set up the platform')
+        self.assertNotContains(self.client.get(reverse('guide')), 'Initial configuration')
         self.client.force_login(self.admin)
-        self.assertContains(self.client.get(reverse('guide')), 'Set up the platform')
+        self.assertContains(self.client.get(reverse('guide')), 'Initial configuration')
 
     def test_error_pages(self):
         self.assertContains(self.client.get('/nothing-here/'), 'Page not found', status_code=404)
         self.client.force_login(self.ravi)
         self.assertContains(self.client.get('/nothing-here/'), 'Page not found', status_code=404)
-        self.assertContains(self.client.get(reverse('dashboard')), 'Only administrators', status_code=403)
+        self.assertContains(self.client.get(reverse('dashboard')), 'administrator permissions', status_code=403)
         strict = Client(enforce_csrf_checks=True)
-        self.assertContains(strict.post(reverse('login'), {}), 'This page expired', status_code=403)
+        self.assertContains(strict.post(reverse('login'), {}), 'session expired', status_code=403)
         broken = Client(raise_request_exception=False)
         with patch('threats.forms.client_ip', side_effect=RuntimeError):
             reply = broken.post(reverse('login'), {'username': 'x', 'password': 'x'})

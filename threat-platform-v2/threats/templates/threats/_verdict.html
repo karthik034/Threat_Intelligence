@@ -1,0 +1,16 @@
+{% load ui %}<section class="panel result {{ result.verdict }}" role="status" id="result">
+  <div class="verdict">
+    <div><span class="tag {{ result.verdict }}">{{ result.verdict|capfirst }}</span><h2>{{ result.value }}</h2><p>{% if result.verdict == 'malicious' %}Known threat. Do not open, download or reply to it.{% elif result.verdict == 'suspicious' %}Warning signs found. Treat as unsafe until it has been reviewed.{% elif result.verdict == 'safe' %}No known threats. This does not guarantee that it is safe.{% else %}No intelligence is available. Treat as untrusted.{% endif %}</p></div>
+    <div class="score"><span>Risk score</span><strong>{{ result.score|default_if_none:"N/A" }}</strong>{% if result.score is not None %}<small>/100</small>{% endif %}
+      <svg class="scale" viewBox="0 0 200 14" aria-hidden="true"><rect class="safe" x="0" y="5" width="59" height="5"/><rect class="suspicious" x="61" y="5" width="78" height="5"/><rect class="malicious" x="141" y="5" width="59" height="5"/>{% if result.score is not None %}<svg x="{{ result.score }}%" overflow="visible"><circle cy="7.500" r="5.500"/></svg>{% endif %}</svg>
+    </div>
+  </div>
+  <table class="stack"><thead><tr><th>Source</th><th>Finding</th><th class="number">Score</th></tr></thead><tbody>
+    {% for finding in result.findings %}<tr><td class="value"><strong>{{ finding.source }}</strong></td><td data-label="Finding">{{ finding.detail }}</td><td data-label="Score" class="number">{{ finding.score|default_if_none:"N/A" }}</td></tr>
+    {% empty %}<tr><td class="value"><strong>{{ result.source }}</strong></td><td data-label="Finding">{{ result.detail }}</td><td data-label="Score" class="number">{{ result.score|default_if_none:"N/A" }}</td></tr>{% endfor %}
+  </tbody></table>
+  <footer class="actions">
+    {% for report in reports %}<a class="button second" href="{% url 'report' report.pk %}">{% icon 'flag' %}View report {{ report.reference }}</a>{% empty %}<a class="button second" href="{% url 'report_add' %}?indicator={{ result.value|urlencode:'' }}">{% icon 'flag' %}Create threat report</a>{% endfor %}
+    {% if link %}<a class="button second" href="{{ link }}" target="_blank" rel="noopener noreferrer">{% icon 'external' %}Open site</a>{% endif %}
+  </footer>
+</section>

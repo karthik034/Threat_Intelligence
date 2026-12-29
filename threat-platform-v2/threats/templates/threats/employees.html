@@ -1,20 +1,21 @@
 {% extends 'base.html' %}
 {% load ui %}
-{% block title %}Employees{% endblock %}
+{% block title %}Users{% endblock %}
 {% block content %}
 <header class="head">
-  <div><h1>Employees</h1><p>Who can log in, and who can manage the platform.</p></div>
-  <div class="actions"><a class="button" href="{% url 'employee_add' %}">{% icon 'plus' %}Add employee</a></div>
+  <div><h1>Users</h1><p>Accounts, roles and access to the platform.</p></div>
+  <div class="actions"><a class="button" href="{% url 'employee_add' %}">{% icon 'plus' %}Add user</a></div>
 </header>
-<div class="bar"><p class="total">{{ page.paginator.count }} {{ page.paginator.count|pluralize:"person,people" }}</p>
-<form class="find" method="get" role="search"><label class="hidden" for="q">Search employees</label><input id="q" name="q" type="search" value="{{ q }}" placeholder="Search by name or department"><button class="second">Search</button></form></div>
-{% if page.paginator.count %}
-<div class="sheet"><table class="stack">
-  <thead><tr><th>Name</th><th>Department</th><th>Role</th><th>Status</th><th>Last login</th><th><span class="hidden">Action</span></th></tr></thead>
-  <tbody>
-  {% for person in page %}<tr><td><span class="person"><span class="avatar" aria-hidden="true">{{ person|initials }}</span><span><strong>{{ person.get_full_name|default:person.username }}</strong>{% if person.get_full_name %}{{ person.username }}{% endif %}</span></span></td><td data-label="Department">{{ person.department|default:"Not set" }}</td><td data-label="Role">{% if person.is_staff %}Administrator{% else %}Employee{% endif %}</td><td data-label="Status"><span class="state {% if not person.is_active %}{% elif person.must_change_password %}pending{% else %}approved{% endif %}">{% if not person.is_active %}Can't log in{% elif person.must_change_password %}Needs a new password{% else %}Active{% endif %}</span></td><td data-label="Last login" class="date">{{ person.last_login|date:"j M Y, H:i"|default:"Never" }}</td><td class="end"><a class="button quiet" href="{% url 'employee_edit' person.pk %}" aria-label="Edit {{ person.username }}">Edit</a></td></tr>{% endfor %}
-  </tbody>
-</table></div>
-{% include 'threats/_pages.html' %}
-{% else %}{% include 'threats/_empty.html' with symbol='users' title='No one found' text='Try another name.' %}{% endif %}
+<section class="panel">
+  <div class="bar"><form class="find" method="get" role="search">{% icon 'search' %}<label class="hidden" for="q">Search users</label><input id="q" name="q" type="search" value="{{ q }}" placeholder="Search by name or department"></form></div>
+  {% if page.paginator.count %}
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>User</th><th>Department</th><th>Role</th><th>Status</th><th>Last sign-in</th><th><span class="hidden">Actions</span></th></tr></thead>
+    <tbody>
+    {% for person in page %}<tr><td class="value"><span class="person"><span class="avatar" aria-hidden="true">{{ person|initials }}</span><span><strong>{{ person.get_full_name|default:person.username }}</strong>{% if person.get_full_name %}<small>{{ person.username }}</small>{% endif %}</span></span></td><td data-label="Department">{{ person.department|default:"Not set" }}</td><td data-label="Role">{% if person.is_staff %}Administrator{% else %}User{% endif %}</td><td data-label="Status"><span class="state {% if not person.is_active %}{% elif person.must_change_password %}pending{% else %}approved{% endif %}">{% if not person.is_active %}Inactive{% elif person.must_change_password %}Password change required{% else %}Active{% endif %}</span></td><td data-label="Last sign-in" class="date">{{ person.last_login|date:"j M Y, H:i"|default:"Never" }}</td><td class="end"><a class="button quiet" href="{% url 'employee_edit' person.pk %}" aria-label="Edit {{ person.username }}">Edit</a></td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+  {% include 'threats/_pages.html' %}
+  {% else %}{% include 'threats/_empty.html' with symbol='users' title='No users found' text='Users that match the search are listed here.' %}{% endif %}
+</section>
 {% endblock %}

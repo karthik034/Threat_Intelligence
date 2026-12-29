@@ -52,7 +52,7 @@ def guide(request):
 def check(request):
     feeds.update_if_due()
     form = CheckForm(request.POST or None)
-    context = {'form': form}
+    context = {'form': form, 'now': timezone.now()}
     if request.method == 'POST' and form.is_valid():
         kind, value = form.cleaned_data['indicator']
         result = record_check(request.user, value, client_ip(request))
@@ -60,7 +60,7 @@ def check(request):
         if kind != IndicatorType.HASH and result.verdict == Event.Verdict.SAFE:
             host = f'[{value}]' if ':' in value else value
             context['link'] = value if kind == IndicatorType.URL else f'https://{host}'
-    context['recent'] = request.user.event_set.filter(kind=Event.Kind.CHECK)[:5]
+    context['recent'] = request.user.event_set.filter(kind=Event.Kind.CHECK)[:8]
     return render(request, 'threats/check.html', context)
 
 
@@ -87,7 +87,7 @@ def shared_log(request):
 def log_export(request):
     form, events = filtered_events(request)
     if not form.is_valid():
-        messages.error(request, 'The filters are not valid, so nothing was exported.')
+        messages.error(request, 'The filters are not valid. Nothing was exported.')
         return redirect('log')
     return exports.log_csv(events)
 
@@ -103,6 +103,7 @@ def dashboard(request):
     feeds.update_if_due()
     return render(request, 'threats/dashboard.html', {
         'data': stats.summary(request.GET.get('days')), 'sources': sources.configured(),
+        'feeds': Feed.objects.filter(enabled=True),
         'entries': Feed.objects.filter(enabled=True).aggregate(total=Sum('entry_count'))['total'] or 0})
 
 
@@ -123,8 +124,7 @@ def employees(request):
 
 EMPLOYEE_SECTIONS = {
     'Account': ['username', 'password1', 'password2'],
-    'Person': ['first_name', 'last_name', 'email', 'phone', 'address'],
-    'Job': ['department', 'job_description', 'salary'],
+    'Profile': ['first_name', 'last_name', 'email', 'phone', 'department', 'job_description'],
     'Access': ['is_staff', 'is_active'],
 }
 
@@ -133,7 +133,7 @@ def employee_form(request, form, **context):
     sections = [(name, [form[field] for field in fields if field in form.fields])
                 for name, fields in EMPLOYEE_SECTIONS.items()]
     return render(request, 'threats/form.html', {
-        'form': form, 'sections': [s for s in sections if s[1]], 'back': 'employees', 'back_label': 'Employees',
+        'form': form, 'sections': [s for s in sections if s[1]], 'back': 'employees', 'back_label': 'Users',
         **context})
 
 
@@ -142,10 +142,10 @@ def employee_add(request):
     form = EmployeeCreateForm(request.POST or None)
     if request.method == 'POST' and form.is_valid():
         user = form.save()
-        messages.success(request, f'{user.username} was added. They will choose a new password at first login.')
+        messages.success(request, f'{user.username} was added and must set a new password at first sign-in.')
         return redirect('employees')
-    return employee_form(request, form, title='Add employee', button='Add employee',
-                         intro='Give them the username and password. They choose their own password at first login.')
+    return employee_form(request, form, title='Add user', button='Add user',
+                         intro='The password you set is temporary. The user must change it at first sign-in.')
 
 
 @admin_required
@@ -171,26 +171,28 @@ def employee_password(request, pk):
     if request.method == 'POST' and form.is_valid():
         user.must_change_password = True
         form.save()
-        messages.success(request, f'{user.username} has a temporary password and will choose a new one at next login.')
+        messages.success(request, f'The password for {user.username} was reset. They must change it at next sign-in.')
         return redirect('employees')
     return render(request, 'threats/form.html', {
         'form': form, 'title': f'Reset password for {user.username}', 'button': 'Reset password',
-        'intro': 'Give them this temporary password. They choose their own at next login.',
-        'back': 'employees', 'back_label': 'Employees'})
+        'intro': 'The new password is temporary. The user must change it at next sign-in.',
+        'back': 'employees', 'back_label': 'Users'})
 
 
 class ChangePassword(PasswordChangeView):
     template_name = 'threats/form.html'
     success_url = reverse_lazy('home')
-    extra_context = {'title': 'Choose a new password', 'button': 'Change password',
-                     'intro': 'Use one you don\'t use anywhere else.'}
+    extra_context = {'title': 'Change password', 'button': 'Change password',
+                     'intro': 'Choose a password that you do not use for any other service.'}
 
     def get_form(self, form_class=None):
-        return short_password_help(super().get_form(form_class))
+        form = short_password_help(super().get_form(form_class))
+        form.fields['old_password'].label = 'Current password'
+        return form
 
     def form_valid(self, form):
         if form.cleaned_data['old_password'] == form.cleaned_data['new_password1']:
-            form.add_error('new_password1', 'Choose a password different from the current one.')
+            form.add_error('new_password1', 'The new password must be different from the current one.')
             return self.form_invalid(form)
         form.user.must_change_password = False
         messages.success(self.request, 'Your password was changed.')
@@ -206,7 +208,7 @@ def rules(request):
             value=value, indicator_type=kind, action=form.cleaned_data['action'], note=form.cleaned_data['note'],
             include_subdomains=form.cleaned_data['include_subdomains'] and kind == IndicatorType.DOMAIN,
             created_by=request.user)
-        messages.success(request, f'{value} was added to the {"blocklist" if rule.action == "block" else "safelist"}.')
+        messages.success(request, f'{value} was added to the {"blocklist" if rule.action == "block" else "allowlist"}.')
         return redirect('rules')
     items = Rule.objects.select_related('created_by').order_by('action', 'value')
     query = request.GET.get('q', '').strip()
@@ -245,12 +247,12 @@ def report_add(request):
     form = ReportForm(request.POST or None, initial={'indicator': request.GET.get('indicator', '')})
     if request.method == 'POST' and form.is_valid():
         report = submit_report(form, request.user)
-        messages.success(request, 'Your report was sent. An administrator will review it.')
+        messages.success(request, 'The report was submitted for review.')
         return redirect('report', report.pk)
     return render(request, 'threats/form.html', {
-        'form': form, 'title': 'Report a threat', 'button': 'Send report', 'back': 'reports',
+        'form': form, 'title': 'New threat report', 'button': 'Submit report', 'back': 'reports',
         'back_label': 'Threat reports',
-        'intro': 'An administrator reviews it first. Once approved, everyone is warned.'})
+        'intro': 'Reports are reviewed by an administrator, then shared with all users.'})
 
 
 @login_required
@@ -287,7 +289,7 @@ def report_review(request, pk):
         notify([item.reported_by], f'Your report was {item.status}: {item.title}', link)
     if newly_approved:
         others = User.objects.filter(is_active=True).exclude(pk__in=[request.user.pk, item.reported_by_id or 0])
-        notify(others, f'New {item.severity} threat: {item.title}', link)
+        notify(others, f'New {item.severity} severity threat: {item.title}', link)
         if form.cleaned_data.get('add_to_blocklist'):
             value = strip_www(item.indicator) if item.indicator_type == IndicatorType.DOMAIN else item.indicator
             Rule.objects.update_or_create(value=value, defaults={
@@ -302,7 +304,7 @@ def report_review(request, pk):
 def report_share(request, pk):
     item = get_object_or_404(Report, pk=pk, status=Report.Status.APPROVED)
     if 'MISP' not in sources.configured():
-        messages.error(request, 'MISP is not set up yet.')
+        messages.error(request, 'MISP is not configured.')
         return redirect('report', pk)
     try:
         sources.share_report(item)
@@ -357,13 +359,13 @@ def feed_action(request, pk):
     action = request.POST.get('action')
     if action == 'update' and feed.enabled:
         feeds.update_in_background([feed])
-        messages.success(request, f'{feed.name} is being updated. Reload this page in a minute.')
+        messages.success(request, f'{feed.name} is being updated. This can take a minute.')
     elif action in ('enable', 'disable'):
         feed.enabled = action == 'enable'
         feed.save(update_fields=['enabled'])
         if feed.enabled:
             feeds.update_in_background([feed])
-        messages.success(request, f'{feed.name} was turned {"on" if feed.enabled else "off"}.')
+        messages.success(request, f'{feed.name} was {"enabled" if feed.enabled else "disabled"}.')
     return redirect('feeds')
 
 
@@ -382,5 +384,5 @@ def api_keys(request):
 def api_key_delete(request, pk):
     key = get_object_or_404(request.user.api_keys, pk=pk)
     key.delete()
-    messages.success(request, f'The key "{key.name}" no longer works.')
+    messages.success(request, f'The API key {key.name} was revoked.')
     return redirect('api_keys')

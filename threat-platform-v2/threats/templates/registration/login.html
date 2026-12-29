@@ -1,20 +1,26 @@
 {% extends 'base.html' %}
-{% block title %}Log in{% endblock %}
+{% load ui %}
+{% block title %}Sign in{% endblock %}
 {% block outside %}
 <div class="gate">
   <section class="pitch">
-    <p class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 28 6.500V15c0 7.600-5 12.600-12 15C9 27.600 4 22.600 4 15V6.500Z"/><g class="lens"><circle cx="14.500" cy="14" r="5"/><path d="m18.300 17.800 4.200 4.200"/></g></svg><span>Threat Intelligence Sharing</span></p>
+    <p class="brand">{% include 'threats/_logo.html' %}<span>Threat Intelligence<small>Sharing Platform</small></span></p>
     <div>
-      <h1>Check it before you open it</h1>
-      <p>Look up any domain, IP address, web address or file hash, and see what your colleagues have reported.</p>
+      <h1>One source of threat intelligence for the whole organisation</h1>
+      <ul>
+        <li>{% icon 'search' %}<span><strong>Look up indicators</strong>Domains, IP addresses, URLs and file hashes, checked against your feeds and reports.</span></li>
+        <li>{% icon 'flag' %}<span><strong>Share findings</strong>Reviewed reports reach every user and every later lookup.</span></li>
+        <li>{% icon 'log' %}<span><strong>Keep a record</strong>A complete, searchable log of all activity.</span></li>
+      </ul>
     </div>
-    <svg class="crest" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 28 6.500V15c0 7.600-5 12.600-12 15C9 27.600 4 22.600 4 15V6.500Z"/><circle cx="14.500" cy="14" r="5"/><path d="m18.300 17.800 4.200 4.200"/></svg>
+    <p>Authorised users only. Activity on this system is recorded.</p>
   </section>
   <section class="door">
     {% include 'threats/_messages.html' %}
-    <h2>Log in</h2>
-    <form method="post" data-busy="Logging in">{% csrf_token %}{{ form.as_div }}<input type="hidden" name="next" value="{{ next }}"><button>Log in</button></form>
-    <p class="help">No account, or forgot your password? Ask your administrator.</p>
+    <h2>Sign in</h2>
+    <p class="muted">{{ organisation|default:"Use your platform account." }}</p>
+    <form method="post" data-busy="Signing in">{% csrf_token %}{{ form.as_div }}<input type="hidden" name="next" value="{{ next }}"><button>Sign in</button></form>
+    <p class="muted">Contact your administrator if you need an account or a password reset.</p>
   </section>
 </div>
 {% endblock %}

@@ -1,16 +1,17 @@
 {% extends 'base.html' %}
-{% load humanize ui %}
-{% block title %}Failed logins{% endblock %}
+{% load ui %}
+{% block title %}Failed sign-ins{% endblock %}
 {% block content %}
-<header class="head"><div><h1>Failed logins</h1><p>Many attempts on one account, or from one address, can mean someone is guessing passwords. After 5 wrong tries, that account is held for 15 minutes from the same address.</p></div></header>
+<header class="head"><div><h1>Failed sign-ins</h1><p>Repeated attempts can indicate password guessing. An account is locked for 15 minutes, per IP address, after 5 failed attempts.</p></div></header>
+<section class="panel">
 {% if page.paginator.count %}
-<p class="total">{{ page.paginator.count|intcomma }} attempt{{ page.paginator.count|pluralize }}</p>
-<div class="sheet"><table class="stack">
-  <thead><tr><th>Username tried</th><th>From address</th><th>Detail</th><th>Date</th></tr></thead>
+<div class="scroll"><table class="stack">
+  <thead><tr><th>Username</th><th>IP address</th><th>Time</th></tr></thead>
   <tbody>
-  {% for event in page %}<tr><td class="value"><strong>{{ event.username|default:"Empty" }}</strong></td><td data-label="From address">{{ event.ip_address|default:"Unknown" }}</td><td data-label="Detail">{{ event.detail|default:"None" }}</td><td data-label="Date" class="date">{{ event.created_at|date:"j M Y, H:i" }}</td></tr>{% endfor %}
+  {% for event in page %}<tr><td class="value"><strong>{{ event.username|default:"Not provided" }}</strong></td><td data-label="IP address">{{ event.ip_address|default:"Unknown" }}</td><td data-label="Time" class="date">{{ event.created_at|date:"j M Y, H:i" }}</td></tr>{% endfor %}
   </tbody>
 </table></div>
 {% include 'threats/_pages.html' %}
-{% else %}{% include 'threats/_empty.html' with symbol='check' title='No failed logins' text='Wrong passwords and unknown usernames appear here.' %}{% endif %}
+{% else %}{% include 'threats/_empty.html' with symbol='user-x' title='No failed sign-ins' text='Unsuccessful sign-in attempts are listed here.' %}{% endif %}
+</section>
 {% endblock %}

@@ -1,42 +1,42 @@
 {% extends 'base.html' %}
 {% load ui %}
-{% block title %}Guide{% endblock %}
+{% block title %}User guide{% endblock %}
 {% block content %}
-<header class="head"><div><h1>How to use the platform</h1><p>Start with the first three steps. Everything else is here when you need it.</p></div></header>
-<ol class="steps">
-  <li><h2>Check before you open</h2><p>Got a link, sender's domain or file you don't trust? Paste it on the Check page.</p><a href="{% url 'check' %}">Make a check</a></li>
-  <li><h2>Read the result</h2><p>Red means don't open it. Green means nothing bad is known. Anything else: treat it as unsafe.</p><a href="#results">What results mean</a></li>
-  <li><h2>Warn everyone</h2><p>Found something bad that nobody knows about? Report it. Once approved, everyone's checks use it.</p><a href="{% url 'report_add' %}">Report a threat</a></li>
-</ol>
+<header class="head"><div><h1>User guide</h1><p>How to look up indicators, interpret results and report threats.</p></div></header>
 <div class="split guide">
 <div>
-<section class="card" id="check"><h2>What you can check</h2>
-  <ul class="rows calls">
-    <li><strong>Domain</strong><span>The name of a site, such as <code>example.com</code>.</span></li>
-    <li><strong>IP address</strong><span>The number of a computer, such as <code>203.0.113.9</code>.</span></li>
-    <li><strong>Web address</strong><span>A full link, such as <code>https://example.com/login</code>. Copy it without opening it: right-click the link and choose to copy it.</span></li>
-    <li><strong>File hash</strong><span>A file's fingerprint. On Windows, run <code>Get-FileHash file.zip</code> in PowerShell to get it.</span></li>
-  </ul></section>
-<section class="card" id="results"><h2>What results mean</h2>
-  <ul class="rows calls">
-    <li><span class="tag malicious">Malicious</span><span>At least one source says it is dangerous. Risk is 70 or more out of 100. Don't open it.</span></li>
-    <li><span class="tag suspicious">Suspicious</span><span>There are warning signs. Risk is 30 to 69. Don't open it, and ask your security team.</span></li>
-    <li><span class="tag unverified">Unverified</span><span>No source knows it. That doesn't make it safe, because new attacks are unknown at first.</span></li>
-    <li><span class="tag safe">Safe</span><span>A source knows it and has nothing against it. Stay careful with passwords and payments.</span></li>
-  </ul></section>
-<section class="card" id="reports"><h2>Reports and alerts</h2>
-  <ol><li>Open <a href="{% url 'report_add' %}">Report a threat</a>, or use the button under any check.</li><li>Say what happened, for example "Email asked me to confirm my salary account".</li><li>An administrator approves or rejects it. You get an alert either way.</li><li>Approved reports are shown to everyone, who can add comments.</li></ol></section>
-<section class="card" id="log"><h2>Shared log</h2><p>The <a href="{% url 'log' %}">shared log</a> shows every check, so look there first if a suspicious email reached several people. Filter it by result, type or date.</p></section>
+<section class="panel" id="lookup"><header><h2>Look up an indicator</h2></header><div class="body">
+  <ol><li>Copy the link, domain, IP address or file hash. Do not open it.</li><li>Paste it into the search field at the top of any page and press Enter, or use <a href="{% url 'check' %}">Indicator lookup</a>.</li><li>Read the verdict and follow the recommendation.</li></ol></div>
+  <table class="stack"><thead><tr><th>Indicator</th><th>Example</th></tr></thead><tbody>
+    <tr><td class="value"><strong>Domain</strong></td><td data-label="Example"><code>example.com</code></td></tr>
+    <tr><td class="value"><strong>IP address</strong></td><td data-label="Example"><code>203.0.113.9</code></td></tr>
+    <tr><td class="value"><strong>URL</strong></td><td data-label="Example"><code>https://example.com/login</code></td></tr>
+    <tr><td class="value"><strong>File hash</strong></td><td data-label="Example">MD5, SHA-1 or SHA-256. In Windows PowerShell, run <code>Get-FileHash file.zip</code></td></tr>
+  </tbody></table></section>
+<section class="panel" id="results"><header><h2>Interpret the verdict</h2></header>
+  <table class="stack"><thead><tr><th>Verdict</th><th>Score</th><th>Meaning</th><th>Action</th></tr></thead><tbody>
+    <tr><td class="value"><span class="tag malicious">Malicious</span></td><td data-label="Score">70 to 100</td><td data-label="Meaning">Known threat</td><td data-label="Action">Do not open it. Report who else received it.</td></tr>
+    <tr><td class="value"><span class="tag suspicious">Suspicious</span></td><td data-label="Score">30 to 69</td><td data-label="Meaning">Warning signs found</td><td data-label="Action">Treat as unsafe until it has been reviewed.</td></tr>
+    <tr><td class="value"><span class="tag unverified">Unverified</span></td><td data-label="Score">N/A</td><td data-label="Meaning">No intelligence available</td><td data-label="Action">Treat as untrusted. New threats are often unknown at first.</td></tr>
+    <tr><td class="value"><span class="tag safe">Safe</span></td><td data-label="Score">0 to 29</td><td data-label="Meaning">No known threats</td><td data-label="Action">Proceed with normal care.</td></tr>
+  </tbody></table></section>
+<section class="panel" id="reports"><header><h2>Report a threat</h2></header><div class="body">
+  <ol><li>Select <a href="{% url 'report_add' %}">New report</a>, or "Create threat report" below any lookup.</li><li>Describe how it was found, who was affected and any action taken.</li><li>An administrator reviews the report, and you receive an alert with the decision.</li><li>Approved reports are shared with all users and applied to every later lookup.</li></ol></div></section>
+<section class="panel" id="log"><header><h2>Search past activity</h2></header><div class="body"><p>The <a href="{% url 'log' %}">activity log</a> holds every lookup. Filter it by verdict, type or date to see whether colleagues met the same threat.</p></div></section>
 {% if user.is_staff %}
-<section class="card" id="setup"><h2>Set up the platform</h2><p class="help">For administrators</p>
-  <ol><li><a href="{% url 'employee_add' %}">Add your employees</a>. Give each one a temporary password. They choose their own at first login.</li><li>Look at <a href="{% url 'feeds' %}">Threat feeds</a> and make sure they have entries. Use "Update now" if one shows a problem.</li><li>Put your company's own sites on the <a href="{% url 'rules' %}">safelist</a>, and anything you want to forbid on the blocklist.</li><li>If you want more sources, add them as described below.</li></ol></section>
-<section class="card" id="daily"><h2>Your daily routine</h2>
-  <ol><li>Open the <a href="{% url 'dashboard' %}">dashboard</a>. Click a column, bar or number to see the checks behind it.</li><li>Review what is <a href="{% url 'reports' %}?status=pending">waiting for review</a>. When you approve a report, you can also add it to the blocklist.</li><li>Look at <a href="{% url 'failed_logins' %}">failed logins</a> for someone guessing passwords.</li></ol></section>
-<section class="card" id="sources"><h2>Outside sources and MISP</h2><p>These are set in the <code>.env</code> file next to <code>run.bat</code>. Restart the app after a change. Whatever people check is sent to the sources you add.</p>
-  <ul class="rows calls"><li><code>URLHAUS_AUTH_KEY</code><span>Free key from <a href="https://auth.abuse.ch/" target="_blank" rel="noopener noreferrer">abuse.ch</a>.</span></li><li><code>VIRUSTOTAL_API_KEY</code><span>Key from <a href="https://www.virustotal.com/" target="_blank" rel="noopener noreferrer">VirusTotal</a>. The free one isn't for business use.</span></li><li><code>MALTIVERSE_API_KEY</code><span>Key from your <a href="https://maltiverse.com/" target="_blank" rel="noopener noreferrer">Maltiverse</a> account.</span></li><li><code>MISP_URL</code> <span>Your own MISP server, with <code>MISP_KEY</code>. You can then share approved reports to it.</span></li></ul></section>
+<section class="panel" id="setup"><header><h2>Initial configuration</h2><span class="muted">Administrators</span></header><div class="body">
+  <ol><li><a href="{% url 'employee_add' %}">Add users</a> with a temporary password. They must change it at first sign-in.</li><li>Confirm that each of your <a href="{% url 'feeds' %}">threat feeds</a> is active and holds indicators.</li><li>Add your organisation's own domains to the <a href="{% url 'rules' %}">allowlist</a>.</li><li>Set <code>ORGANISATION_NAME</code> in the <code>.env</code> file, and restart the application.</li></ol></div></section>
+<section class="panel" id="daily"><header><h2>Daily operations</h2><span class="muted">Administrators</span></header><div class="body">
+  <ol><li>Review the <a href="{% url 'dashboard' %}">dashboard</a>. Select any figure or column to see the underlying activity.</li><li>Decide on <a href="{% url 'reports' %}?status=pending">pending reports</a>. An approved indicator can also be added to the blocklist.</li><li>Check <a href="{% url 'failed_logins' %}">failed sign-ins</a> for repeated attempts.</li></ol></div></section>
+<section class="panel" id="sources"><header><h2>External sources and MISP</h2><span class="muted">Administrators</span></header><div class="body"><p>Add keys to the <code>.env</code> file and restart the application. Indicators that users look up are sent to every service configured here.</p></div>
+  <table class="stack"><thead><tr><th>Service</th><th>Setting</th><th>Licence</th></tr></thead><tbody>
+    <tr><td class="value"><strong>VirusTotal</strong></td><td data-label="Setting"><code>VIRUSTOTAL_API_KEY</code></td><td data-label="Licence">Commercial use requires the <a href="https://docs.virustotal.com/docs/public-vs-premium-api" target="_blank" rel="noopener noreferrer">Premium API</a></td></tr>
+    <tr><td class="value"><strong>URLhaus</strong></td><td data-label="Setting"><code>URLHAUS_AUTH_KEY</code></td><td data-label="Licence">Commercial use may require a <a href="https://www.spamhaus.com/data-access/abusech-api/" target="_blank" rel="noopener noreferrer">paid subscription</a></td></tr>
+    <tr><td class="value"><strong>Maltiverse</strong></td><td data-label="Setting"><code>MALTIVERSE_API_KEY</code></td><td data-label="Licence">Depends on your Maltiverse plan</td></tr>
+    <tr><td class="value"><strong>MISP</strong></td><td data-label="Setting"><code>MISP_URL, MISP_KEY</code></td><td data-label="Licence">Your own server</td></tr>
+  </tbody></table></section>
 {% endif %}
-<section class="card" id="account"><h2>Your account</h2><p>You are logged out after 8 hours. <a href="{% url 'password_change' %}">Change your password</a> at any time. If you write scripts, create an <a href="{% url 'api_keys' %}">API key</a>.</p></section>
 </div>
-<aside><nav class="card toc" aria-label="On this page"><h2>On this page</h2><a href="#check">What you can check</a><a href="#results">What results mean</a><a href="#reports">Reports and alerts</a><a href="#log">Shared log</a>{% if user.is_staff %}<a href="#setup">Set up the platform</a><a href="#daily">Your daily routine</a><a href="#sources">Outside sources and MISP</a>{% endif %}<a href="#account">Your account</a></nav></aside>
+<nav class="panel toc" aria-label="On this page"><header><h2>On this page</h2></header><div class="body"><a href="#lookup">Look up an indicator</a><a href="#results">Interpret the verdict</a><a href="#reports">Report a threat</a><a href="#log">Search past activity</a>{% if user.is_staff %}<a href="#setup">Initial configuration</a><a href="#daily">Daily operations</a><a href="#sources">External sources and MISP</a>{% endif %}</div></nav>
 </div>
 {% endblock %}

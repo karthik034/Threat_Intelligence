@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% block title %}{{ title }}{% endblock %} · Threat Intelligence Sharing Platform</title>
+<title>{% block title %}{{ title }}{% endblock %} | Threat Intelligence Sharing Platform</title>
 <link rel="icon" href="{% static 'threats/icon.svg' %}" type="image/svg+xml">
+<link rel="preload" href="{% static 'threats/inter.woff2' %}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{% static 'threats/style.css' %}">
 <script src="{% static 'threats/theme.js' %}"></script>
 </head>
@@ -13,44 +14,52 @@
 {% with here=request.resolver_match.url_name %}
 {% if user.is_authenticated %}
 <div class="shell">
-<header class="side">
-  <a class="brand" href="{% url 'home' %}"><img src="{% static 'threats/icon.svg' %}" alt="" width="34" height="34"><span>Threat Intelligence Sharing</span></a>
-  <button class="menu" type="button" aria-expanded="false" aria-controls="nav">{% icon 'menu' %}Menu</button>
+<aside class="side">
+  <a class="brand" href="{% url 'home' %}">{% include 'threats/_logo.html' %}<span>Threat Intelligence<small>{{ organisation|default:"Sharing Platform" }}</small></span></a>
   <nav id="nav" aria-label="Main">
     {% if not user.must_change_password %}
-    <div>
     {% if user.is_staff %}<a href="{% url 'dashboard' %}"{% if here == 'dashboard' %} aria-current="page"{% endif %}>{% icon 'dashboard' %}Dashboard</a>{% endif %}
-    <a href="{% url 'check' %}"{% if here == 'check' %} aria-current="page"{% endif %}>{% icon 'search' %}Check</a>
-    <a href="{% url 'log' %}"{% if here == 'log' %} aria-current="page"{% endif %}>{% icon 'log' %}Shared log</a>
+    <h2>Intelligence</h2>
+    <a href="{% url 'check' %}"{% if here == 'check' %} aria-current="page"{% endif %}>{% icon 'search' %}Indicator lookup</a>
     <a href="{% url 'reports' %}"{% if here == 'reports' or here == 'report' or here == 'report_add' %} aria-current="page"{% endif %}>{% icon 'flag' %}Threat reports</a>
+    <a href="{% url 'log' %}"{% if here == 'log' %} aria-current="page"{% endif %}>{% icon 'log' %}Activity log</a>
     <a href="{% url 'alerts' %}"{% if here == 'alerts' %} aria-current="page"{% endif %}>{% icon 'bell' %}Alerts{% if unread_alerts %}<span class="count">{{ unread_alerts }}<span class="hidden"> unread</span></span>{% endif %}</a>
-    <a href="{% url 'guide' %}"{% if here == 'guide' %} aria-current="page"{% endif %}>{% icon 'guide' %}Guide</a>
-    </div>
     {% if user.is_staff %}
-    <div>
-    <h2>Manage</h2>
+    <h2>Administration</h2>
     <a href="{% url 'feeds' %}"{% if here == 'feeds' or here == 'feed' %} aria-current="page"{% endif %}>{% icon 'feed' %}Threat feeds</a>
-    <a href="{% url 'rules' %}"{% if here == 'rules' %} aria-current="page"{% endif %}>{% icon 'shield' %}Blocklist and safelist</a>
-    <a href="{% url 'employees' %}"{% if here == 'employees' or here == 'employee_add' or here == 'employee_edit' or here == 'employee_password' %} aria-current="page"{% endif %}>{% icon 'users' %}Employees</a>
-    <a href="{% url 'failed_logins' %}"{% if here == 'failed_logins' %} aria-current="page"{% endif %}>{% icon 'user-x' %}Failed logins</a>
-    </div>
+    <a href="{% url 'rules' %}"{% if here == 'rules' %} aria-current="page"{% endif %}>{% icon 'shield' %}Block and allow lists</a>
+    <a href="{% url 'employees' %}"{% if here == 'employees' or here == 'employee_add' or here == 'employee_edit' or here == 'employee_password' %} aria-current="page"{% endif %}>{% icon 'users' %}Users</a>
+    <a href="{% url 'failed_logins' %}"{% if here == 'failed_logins' %} aria-current="page"{% endif %}>{% icon 'user-x' %}Failed sign-ins</a>
     {% endif %}
+    <h2>Resources</h2>
+    <a href="{% url 'api_keys' %}"{% if here == 'api_keys' %} aria-current="page"{% endif %}>{% icon 'key' %}API access</a>
+    <a href="{% url 'guide' %}"{% if here == 'guide' %} aria-current="page"{% endif %}>{% icon 'guide' %}User guide</a>
     {% endif %}
-    <div class="account">
-    <p class="person"><span class="avatar" aria-hidden="true">{{ user|initials }}</span><span><strong>{{ user.username }}</strong>{% if user.is_staff %}Administrator{% else %}Employee{% endif %}</span></p>
-    {% if not user.must_change_password %}
-    <a href="{% url 'api_keys' %}"{% if here == 'api_keys' %} aria-current="page"{% endif %}>{% icon 'key' %}API keys</a>
-    <a href="{% url 'password_change' %}"{% if here == 'password_change' %} aria-current="page"{% endif %}>{% icon 'lock' %}Password</a>
-    {% endif %}
-    <button class="link" type="button" data-theme-switch>{% icon 'theme' %}<span>Dark mode</span></button>
-    <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="link">{% icon 'logout' %}Log out</button></form>
-    </div>
   </nav>
+</aside>
+<div class="work">
+<header class="top">
+  <button class="menu tool" type="button" aria-expanded="false" aria-controls="nav" aria-label="Menu">{% icon 'menu' %}</button>
+  {% if not user.must_change_password %}
+  <form class="quick" method="post" action="{% url 'check' %}" role="search">{% csrf_token %}{% icon 'search' %}<label class="hidden" for="quick">Look up an indicator</label><input id="quick" name="indicator" type="text" placeholder="Look up a domain, IP address, URL or file hash" maxlength="3000" autocomplete="off" autocapitalize="none" spellcheck="false" required></form>
+  {% endif %}
+  <div class="tools">
+    {% if not user.must_change_password %}<a class="tool" href="{% url 'alerts' %}" aria-label="Alerts{% if unread_alerts %}, {{ unread_alerts }} unread{% endif %}">{% icon 'bell' %}{% if unread_alerts %}<span class="dot"></span>{% endif %}</a>{% endif %}
+    <details class="account">
+      <summary><span class="avatar" aria-hidden="true">{{ user|initials }}</span><span class="who"><strong>{{ user.get_full_name|default:user.username }}</strong><small>{% if user.is_staff %}Administrator{% else %}User{% endif %}</small></span>{% icon 'chevron' %}</summary>
+      <div class="drop">
+        {% if not user.must_change_password %}<a href="{% url 'password_change' %}">{% icon 'lock' %}Change password</a>{% endif %}
+        <button type="button" data-theme-switch>{% icon 'theme' %}<span>Dark theme</span></button>
+        <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button>{% icon 'logout' %}Sign out</button></form>
+      </div>
+    </details>
+  </div>
 </header>
 <main id="main" tabindex="-1">
   {% include 'threats/_messages.html' %}
   {% block content %}{% endblock %}
 </main>
+</div>
 </div>
 {% else %}
 <main id="main" class="outside" tabindex="-1">{% block outside %}{% include 'threats/_messages.html' %}{% endblock %}</main>

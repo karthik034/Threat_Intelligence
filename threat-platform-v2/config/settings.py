@@ -61,7 +61,7 @@ TEMPLATES = [{
         'django.template.context_processors.request',
         'django.contrib.auth.context_processors.auth',
         'django.contrib.messages.context_processors.messages',
-        'threats.context_processors.alerts',
+        'threats.context_processors.platform',
     ]},
 }]
 
@@ -117,6 +117,8 @@ USE_TZ = True
 STATIC_URL = '/static/'
 WHITENOISE_USE_FINDERS = True
 
+# Shown in the menu and on the sign-in page.
+ORGANISATION_NAME = env('ORGANISATION_NAME')
 AUTO_UPDATE_FEEDS = env_bool('AUTO_UPDATE_FEEDS', 'True')
 MALTIVERSE_API_KEY = env('MALTIVERSE_API_KEY')
 VIRUSTOTAL_API_KEY = env('VIRUSTOTAL_API_KEY')
