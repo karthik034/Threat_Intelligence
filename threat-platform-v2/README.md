@@ -50,11 +50,20 @@ Create a key on the API access page, which also lists every request. For example
 
 Then open http://127.0.0.1:8000/. The data is kept in a Docker volume. To use your own settings, copy `.env.example` to `.env` first.
 
-## Put it online
+## Put it online with Railway
 
-[Deploy to Render](https://render.com/deploy?repo=https://github.com/karthik034/Threat_Intelligence/tree/threat-platform-v2) sets up the app and a database from `render.yaml`. You need a free Render account. When it is ready, log in as `admin` with the `ADMIN_PASSWORD` value from the service's Environment page. You are asked to choose a new password.
+You need a [Railway](https://railway.com/) account. See its [plans and prices](https://docs.railway.com/pricing/plans).
 
-On Render's [free plan](https://render.com/docs/free), the app sleeps after 15 minutes without visitors and takes about a minute to wake up, and the free database is removed after 30 days unless you upgrade it.
+1. Create a new project and add a PostgreSQL database.
+2. Add a service from this GitHub repository. In its settings, set the branch to `threat-platform-v2`, the root directory to `/threat-platform-v2` and the config file to `/threat-platform-v2/railway.json`.
+3. Add these variables to the service:
+   - `DATABASE_URL`: `${{Postgres.DATABASE_URL}}`
+   - `ADMIN_PASSWORD`: a strong temporary password. The username is `admin` unless you set `ADMIN_USERNAME`.
+   - `ORGANISATION_NAME`: optional
+4. Deploy, then generate a domain under Settings, Networking.
+5. Sign in and choose a new password. Then remove `ADMIN_PASSWORD`.
+
+HTTPS, the secret key and the address settings are set up automatically. The `render.yaml` file at the top of the repository does the same for [Render](https://render.com/docs/infrastructure-as-code).
 
 ## How the risk score works
 

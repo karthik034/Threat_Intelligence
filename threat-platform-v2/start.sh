@@ -3,9 +3,14 @@
 # With arguments, it runs that manage.py command, for example: sh start.sh createsuperuser
 set -e
 if [ -z "$SECRET_KEY" ]; then
-    # Keep the generated key with the data, so people stay logged in after a restart.
-    [ -s /data/secret_key ] || python -c "import secrets; print(secrets.token_urlsafe(50))" > /data/secret_key
-    SECRET_KEY=$(cat /data/secret_key)
+    if [ -n "$RAILWAY_PROJECT_ID" ] && [ -n "$DATABASE_URL" ]; then
+        # Railway keeps no files between deployments, so derive a stable key from the database password.
+        SECRET_KEY=$(python -c "import hashlib, os; print(hashlib.sha256(b'secret-key:' + os.environ['DATABASE_URL'].encode()).hexdigest())")
+    else
+        # Keep the generated key with the data, so people stay logged in after a restart.
+        [ -s /data/secret_key ] || python -c "import secrets; print(secrets.token_urlsafe(50))" > /data/secret_key
+        SECRET_KEY=$(cat /data/secret_key)
+    fi
     export SECRET_KEY
 fi
 if [ $# -gt 0 ]; then

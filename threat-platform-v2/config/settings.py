@@ -24,6 +24,11 @@ DEBUG = env_bool('DEBUG')
 ALLOWED_HOSTS = [h.strip() for h in os.environ.get('ALLOWED_HOSTS', '127.0.0.1,localhost').split(',') if h.strip()]
 if env('RENDER_EXTERNAL_HOSTNAME'):  # Set by Render.
     ALLOWED_HOSTS.append(env('RENDER_EXTERNAL_HOSTNAME'))
+ON_RAILWAY = bool(env('RAILWAY_PROJECT_ID'))  # Set by Railway, which always serves the app over HTTPS.
+if ON_RAILWAY:
+    ALLOWED_HOSTS.append('.up.railway.app')
+    if env('RAILWAY_PUBLIC_DOMAIN'):
+        ALLOWED_HOSTS.append(env('RAILWAY_PUBLIC_DOMAIN'))
 
 INSTALLED_APPS = [
     'django.contrib.auth',
@@ -66,6 +71,9 @@ TEMPLATES = [{
 }]
 
 DB_ENGINE = env('DB_ENGINE', 'sqlite').lower()
+if ON_RAILWAY and not env('DATABASE_URL'):
+    # Without it, the data would be lost at every deployment.
+    raise ImproperlyConfigured('DATABASE_URL is missing. Set it to ${{Postgres.DATABASE_URL}} in the service variables.')
 if env('DATABASE_URL'):
     import dj_database_url
     DATABASES = {'default': dj_database_url.parse(env('DATABASE_URL'), conn_max_age=60, conn_health_checks=True)}
@@ -102,12 +110,12 @@ LOGIN_REDIRECT_URL = 'home'
 LOGOUT_REDIRECT_URL = 'login'
 
 SESSION_COOKIE_AGE = 8 * 60 * 60
-HTTPS = env_bool('HTTPS')
+HTTPS = env_bool('HTTPS', str(ON_RAILWAY))
 SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = SECURE_SSL_REDIRECT = HTTPS
-if env_bool('BEHIND_PROXY'):
+if env_bool('BEHIND_PROXY', str(ON_RAILWAY)):
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 # Only set this when a proxy always overwrites the header. Otherwise visitors could fake their address.
-CLIENT_IP_HEADER = env('CLIENT_IP_HEADER')
+CLIENT_IP_HEADER = env('CLIENT_IP_HEADER', 'X-Real-IP' if ON_RAILWAY else '')
 
 FORM_RENDERER = 'django.forms.renderers.TemplatesSetting'
 LANGUAGE_CODE = 'en-us'
