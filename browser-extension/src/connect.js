@@ -1,4 +1,5 @@
 import {api, getKey, ORIGINS, request, SERVER} from './core.js';
+import {openPlatform} from './pair.js';
 
 const find = id => document.getElementById(id);
 const [form, input, message, disconnect] = ['form', 'key', 'message', 'disconnect'].map(find);
@@ -11,17 +12,26 @@ function say(text, tone = '') {
 
 async function refresh() {
   const connected = Boolean(await getKey());
-  form.hidden = connected;
+  find('join').hidden = connected;
   disconnect.hidden = !connected;
   find('state').textContent = connected ? 'This browser is connected to your account.' : 'Link this browser to your account on the platform.';
 }
 
+// Browsers only allow this question directly after a click, so it comes before anything else.
+async function allowed() {
+  if (await api.permissions.request({origins: ORIGINS})) return true;
+  say('The extension needs this access to reach the platform and to show its popup.', 'bad');
+  return false;
+}
+
+find('connect').addEventListener('click', async () => {
+  if (await allowed()) openPlatform();
+});
+
 form.addEventListener('submit', async event => {
   event.preventDefault();
   const key = input.value.trim();
-  // Browsers only allow this question directly after a click, so it comes before anything else.
-  const allowed = await api.permissions.request({origins: ORIGINS});
-  if (!allowed) return say('The extension needs this access to reach the platform and to show its popup.', 'bad');
+  if (!await allowed()) return;
   if (!/^tip_[\w-]+$/.test(key)) return say('That is not an API key. It starts with tip_.', 'bad');
   const button = form.querySelector('button');
   button.disabled = true;
@@ -45,3 +55,7 @@ disconnect.addEventListener('click', async () => {
 });
 
 refresh();
+if (location.search === '?connected') say('Connected. Type a web address to try it.', 'good');
+if (location.search === '?failed') say('The platform did not accept the new key. Try again.', 'bad');
+// The other tab may have finished the connection.
+api.storage.onChanged.addListener(refresh);

@@ -1,8 +1,10 @@
 // Starts the automatic checks, and adds the right-click menu.
 import {api, extract, fromLink, siteOf} from './core.js';
+import {pair} from './pair.js';
 import {watch} from './watch.js';
 
 watch();
+pair();
 
 const SITES = ['http://*/*', 'https://*/*'];
 const MENU = [

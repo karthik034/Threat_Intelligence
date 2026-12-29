@@ -11,7 +11,7 @@ Run `python build.py`. The result is in `dist`.
 - Chrome, Edge, Brave: open `chrome://extensions`, `edge://extensions` or `brave://extensions`, switch on Developer mode, choose Load unpacked and select `dist/threat-check-chromium`. Keep that folder: the browser runs the extension from it.
 - Firefox: open `about:debugging#/runtime/this-firefox`, choose Load Temporary Add-on and select `dist/threat-check-firefox.zip`. Firefox removes it when it closes, until Mozilla has signed the extension.
 
-A page then opens that asks for an API key. Each person creates their own under API access on the platform.
+A page then opens. Press Connect, sign in to the platform if it asks, and press Create key. The extension reads the new key from that page, so nobody has to copy it. Each person has their own key and can revoke it under API access.
 
 To use a copy of the platform on this computer, build with `python build.py --server http://127.0.0.1:8000`.
 
@@ -35,6 +35,7 @@ The popup informs. It does not stop a page from opening.
 | `src/card.*` | The popup at the bottom right |
 | `src/popup.*` | The toolbar button and the window for manual checks |
 | `src/connect.*` | The page where people add their API key |
+| `src/pair.js` | Reads the new key from the platform when someone connects |
 | `src/core.js` | Finds what to check in a text, and talks to the platform |
 | `build.py` | Makes the versions for Chromium browsers and Firefox |
 

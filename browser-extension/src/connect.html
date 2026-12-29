@@ -4,15 +4,16 @@
 <body class="connect">
 <main class="card">
   <header><img src="icons/icon.svg" alt="" width="40" height="40"><div><h1>Connect Threat Check</h1><p id="state">Link this browser to your account on the platform.</p></div></header>
-  <form id="form">
-    <ol>
-      <li>Open <a id="keys" target="_blank" rel="noopener">API access on the platform</a> and sign in.</li>
-      <li>Type a name such as "Browser" and select <b>Create key</b>.</li>
-      <li>Copy the key and paste it here.</li>
-    </ol>
-    <label for="key">API key</label>
-    <div class="row"><input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="tip_..." required><button>Connect</button></div>
-  </form>
+  <div id="join">
+    <p>The platform opens in a new tab. Sign in if it asks, then press <b>Create key</b>. The extension does the rest.</p>
+    <button type="button" id="connect">Connect</button>
+    <details><summary>Paste a key instead</summary>
+      <form id="form">
+        <label for="key">API key from <a id="keys" target="_blank" rel="noopener">API access</a></label>
+        <div class="row"><input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="tip_..." required><button class="second">Use key</button></div>
+      </form>
+    </details>
+  </div>
   <p id="message" role="status"></p>
   <button type="button" class="second" id="disconnect" hidden>Disconnect this browser</button>
   <section>
