@@ -8,8 +8,12 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / '.env')
 
 
-def env_bool(name):
-    return os.environ.get(name, '').strip().lower() in ('1', 'true', 'yes')
+def env(name, default=''):
+    return os.environ.get(name, '').strip() or default
+
+
+def env_bool(name, default='False'):
+    return env(name, default).lower() in ('1', 'true', 'yes')
 
 
 SECRET_KEY = os.environ.get('SECRET_KEY', '')
@@ -52,6 +56,7 @@ TEMPLATES = [{
         'django.template.context_processors.request',
         'django.contrib.auth.context_processors.auth',
         'django.contrib.messages.context_processors.messages',
+        'threats.context_processors.alerts',
     ]},
 }]
 
@@ -97,4 +102,13 @@ USE_TZ = True
 STATIC_URL = '/static/'
 WHITENOISE_USE_FINDERS = True
 
-MALTIVERSE_API_KEY = os.environ.get('MALTIVERSE_API_KEY', '').strip()
+MALTIVERSE_API_KEY = env('MALTIVERSE_API_KEY')
+VIRUSTOTAL_API_KEY = env('VIRUSTOTAL_API_KEY')
+URLHAUS_AUTH_KEY = env('URLHAUS_AUTH_KEY')
+MISP_URL = env('MISP_URL')
+MISP_KEY = env('MISP_KEY')
+MISP_VERIFY_SSL = env_bool('MISP_VERIFY_SSL', 'True')
+MISP_DISTRIBUTION = env('MISP_DISTRIBUTION', '0')
+if MISP_DISTRIBUTION not in ('0', '1', '2', '3'):
+    raise ImproperlyConfigured('MISP_DISTRIBUTION must be 0, 1, 2 or 3.')
+MISP_PUBLISH = env_bool('MISP_PUBLISH')

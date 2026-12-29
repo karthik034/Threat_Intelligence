@@ -2,11 +2,13 @@
 {% block title %}Shared log{% endblock %}
 {% block content %}
 <h1>Shared log</h1>
+<form class="filters" method="get">{{ form.as_div }}<div><button>Filter</button> <a href="{% url 'log' %}">Clear</a></div></form>
+{% if user.is_staff %}<p><a href="{% url 'log_export' %}?{{ page.query }}">Download as CSV</a></p>{% endif %}
 <div class="scroll"><table>
-  <thead><tr><th>Date</th><th>Employee</th><th>Domain</th><th>Result</th><th>Source</th><th>Detail</th></tr></thead>
+  <thead><tr><th>Date</th><th>Employee</th><th>Type</th><th>Checked</th><th>Result</th><th>Score</th><th>Source</th><th>Detail</th></tr></thead>
   <tbody>
-  {% for event in page %}<tr><td>{{ event.created_at|date:"j M Y, H:i" }}</td><td>{{ event.username }}</td><td>{{ event.domain }}</td><td><span class="tag {{ event.verdict }}">{{ event.get_verdict_display }}</span></td><td>{{ event.source }}</td><td>{{ event.detail }}</td></tr>
-  {% empty %}<tr><td colspan="6">No domains have been checked yet.</td></tr>{% endfor %}
+  {% for event in page %}<tr><td>{{ event.created_at|date:"j M Y, H:i" }}</td><td>{{ event.username }}</td><td>{{ event.get_indicator_type_display }}</td><td class="value">{{ event.indicator }}</td><td><span class="tag {{ event.verdict }}">{{ event.get_verdict_display }}</span></td><td>{{ event.score|default_if_none:"" }}</td><td>{{ event.source }}</td><td>{{ event.detail }}</td></tr>
+  {% empty %}<tr><td colspan="8">Nothing found.</td></tr>{% endfor %}
   </tbody>
 </table></div>
 {% include 'threats/_pages.html' %}

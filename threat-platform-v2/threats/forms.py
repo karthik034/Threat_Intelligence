@@ -4,7 +4,8 @@ from django import forms
 from django.contrib.auth.forms import AuthenticationForm, BaseUserCreationForm
 from django.utils import timezone
 
-from .models import Event, User
+from .indicators import parse, strip_www
+from .models import Comment, Event, IndicatorType, Report, Rule, User
 
 WINDOW = timedelta(minutes=15)
 MAX_PER_ACCOUNT = 5
@@ -25,10 +26,93 @@ class LoginForm(AuthenticationForm):
         return super().clean()
 
 
+class IndicatorField(forms.CharField):
+    """Accepts a domain, IP address, web address or file hash. Cleans to (type, value)."""
+
+    def __init__(self, **kwargs):
+        kwargs.setdefault('max_length', 3000)
+        kwargs.setdefault('label', 'Domain, IP address, web address or file hash')
+        super().__init__(**kwargs)
+
+    def clean(self, value):
+        try:
+            return parse(super().clean(value))
+        except ValueError as error:
+            raise forms.ValidationError(str(error)) from None
+
+
 class CheckForm(forms.Form):
-    domain = forms.CharField(
-        max_length=2000, label='Domain or web address',
-        widget=forms.TextInput(attrs={'placeholder': 'example.com', 'autofocus': True}))
+    indicator = IndicatorField(widget=forms.TextInput(attrs={'placeholder': 'example.com', 'autofocus': True}))
+
+
+class LogFilterForm(forms.Form):
+    q = forms.CharField(required=False, max_length=200, label='Search')
+    verdict = forms.ChoiceField(required=False, label='Result', choices=[('', 'All'), *Event.Verdict.choices])
+    kind = forms.ChoiceField(required=False, label='Type', choices=[('', 'All'), *IndicatorType.choices])
+    start = forms.DateField(required=False, label='From', widget=forms.DateInput(attrs={'type': 'date'}))
+    end = forms.DateField(required=False, label='To', widget=forms.DateInput(attrs={'type': 'date'}))
+
+
+class RuleForm(forms.Form):
+    indicator = IndicatorField(label='Domain, IP address or file hash')
+    action = forms.ChoiceField(label='List', choices=[('block', 'Blocklist'), ('allow', 'Safelist')])
+    include_subdomains = forms.BooleanField(
+        required=False, label='Include subdomains', help_text='Applies to domains only.')
+    note = forms.CharField(required=False, max_length=200)
+
+    def clean_indicator(self):
+        kind, value = self.cleaned_data['indicator']
+        if kind == IndicatorType.URL:
+            raise forms.ValidationError('Lists hold whole domains, not single pages. Enter the domain only.')
+        if kind == IndicatorType.DOMAIN:
+            value = strip_www(value)
+        if Rule.objects.filter(value=value).exists():
+            raise forms.ValidationError(f'{value} is already on a list. Remove that entry first.')
+        return kind, value
+
+
+class ReportForm(forms.ModelForm):
+    indicator = IndicatorField()
+
+    class Meta:
+        model = Report
+        fields = ['title', 'indicator', 'severity', 'description', 'tags']
+        labels = {'description': 'What happened?'}
+        help_texts = {'tags': 'Separate tags with commas, for example: phishing, email'}
+
+    field_order = ['indicator', 'title', 'severity', 'description', 'tags']
+
+    def clean_indicator(self):
+        self.instance.indicator_type, value = self.cleaned_data['indicator']
+        same = Report.objects.filter(indicator_type=self.instance.indicator_type, indicator=value).exclude(
+            status=Report.Status.REJECTED)
+        if any(report.indicator == value for report in same):
+            raise forms.ValidationError('This has already been reported.')
+        return value
+
+    def clean_tags(self):
+        tags = [' '.join(tag.split()).lower() for tag in self.cleaned_data['tags'].split(',')]
+        return ','.join(dict.fromkeys(tag for tag in tags if tag))
+
+
+class CommentForm(forms.ModelForm):
+    class Meta:
+        model = Comment
+        fields = ['text']
+        labels = {'text': 'Add a comment'}
+        widgets = {'text': forms.Textarea(attrs={'rows': 3})}
+
+
+class ReviewForm(forms.Form):
+    decision = forms.ChoiceField(choices=[('approved', 'Approve and share with employees'), ('rejected', 'Reject')])
+    note = forms.CharField(required=False, max_length=500, label='Note for the reporter')
+    add_to_blocklist = forms.BooleanField(required=False, label='Also add to the blocklist')
+
+    def __init__(self, *args, report, **kwargs):
+        super().__init__(*args, **kwargs)
+        if report.indicator_type == IndicatorType.URL:
+            # The lists hold whole domains, and one bad page doesn't make its whole site bad.
+            del self.fields['add_to_blocklist']
 
 
 DETAILS = ['first_name', 'last_name', 'email', 'phone', 'address', 'department', 'salary', 'job_description']

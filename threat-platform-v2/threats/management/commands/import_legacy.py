@@ -8,12 +8,20 @@ from django.core.management import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
-from threats.models import Event, User
+from threats.indicators import parse
+from threats.models import Event, IndicatorType, User
 
 VERDICTS = {
     'malicious': Event.Verdict.MALICIOUS, 'suspicious': Event.Verdict.SUSPICIOUS,
     'whitelist': Event.Verdict.SAFE, 'neutral': Event.Verdict.SAFE, 'safe (local)': Event.Verdict.SAFE,
 }
+
+
+def kind_of(text):
+    try:
+        return parse(text or '')[0]
+    except ValueError:
+        return IndicatorType.DOMAIN
 
 
 class Command(BaseCommand):
@@ -72,9 +80,10 @@ class Command(BaseCommand):
             # The original stored only a date, so the time is recorded as midnight.
             when = timezone.make_aware(datetime.combine(day, time())) if day else timezone.now()
             events.append(Event(
-                kind=Event.Kind.LOGIN_FAILED if login else Event.Kind.DOMAIN_CHECK,
+                kind=Event.Kind.LOGIN_FAILED if login else Event.Kind.CHECK,
                 user=None if login else users.get(username), username=username or '',
-                domain='' if login else visited or '',
+                indicator_type='' if login else kind_of(visited),
+                indicator='' if login else visited or '',
                 verdict='' if login else VERDICTS.get(classification, Event.Verdict.UNVERIFIED),
                 source='' if login else 'Original app',
                 detail=(f'From {visited}' if login else classification or '')[:255],

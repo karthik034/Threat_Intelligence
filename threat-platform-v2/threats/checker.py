@@ -1,131 +1,98 @@
-"""Decide whether a domain is safe. Anything that can't be confirmed is never called safe."""
-import ipaddress
-import logging
-import re
-from dataclasses import dataclass
-from urllib.parse import quote, urlsplit
+"""Combine the local lists, approved reports and outside sources into one answer."""
+from dataclasses import dataclass, field
 
-import requests
-from django.conf import settings
+from . import sources
+from .indicators import host_of, parse, strip_www
+from .models import Event, IndicatorType, Report, Rule
+from .sources import Finding
 
-from .models import DomainRule, Event
-
-logger = logging.getLogger(__name__)
 Verdict = Event.Verdict
-
-LABEL = re.compile(r'(?!-)[a-z0-9_-]{1,63}(?<!-)')
-DANGEROUS_TAGS = {'phishing', 'malware', 'trojan', 'ransomware', 'botnet', 'scam'}
-BAD_LABELS = {'malicious-activity', 'compromised'}
+MALICIOUS_FROM = 70
+SUSPICIOUS_FROM = 30
+REPORT_SCORES = {'low': 40, 'medium': 60, 'high': 85, 'critical': 95}
 
 
 @dataclass
 class Result:
-    domain: str
+    kind: str
+    value: str
     verdict: str
+    score: int | None
     source: str
     detail: str
+    findings: list = field(default_factory=list)
 
 
-def normalize_domain(text):
-    """Return the bare host name from a domain or web address, or raise ValueError."""
-    text = text.strip()
-    if '\\' in text or re.search(r'\s', text):
-        raise ValueError('Enter a valid domain, such as example.com.')
-    try:
-        host = urlsplit(text if '://' in text else '//' + text).hostname or ''
-    except ValueError:
-        host = ''
-    host = host.rstrip('.')
-    try:
-        ipaddress.ip_address(host)
-    except ValueError:
-        pass
-    else:
-        raise ValueError('Enter a domain name, not an IP address.')
-    try:
-        host = host.encode('idna').decode('ascii').lower()
-    except UnicodeError:
-        host = ''
-    labels = host.split('.')
-    if (len(host) > 253 or len(labels) < 2 or labels[-1].isdigit()
-            or not all(LABEL.fullmatch(label) for label in labels)):
-        raise ValueError('Enter a valid domain, such as example.com.')
-    return host
-
-
-def strip_www(domain):
-    bare = domain.removeprefix('www.')
-    return bare if '.' in bare else domain
-
-
-def find_rule(domain):
+def find_rule(kind, value):
     """Match whole domain labels only. A block rule always beats an allow rule."""
-    bare = strip_www(domain)
-    labels = domain.split('.')
-    parents = {'.'.join(labels[i:]) for i in range(1, len(labels) - 1)}
-    matches = [
-        rule for rule in DomainRule.objects.filter(domain__in={domain, bare} | parents)
-        if rule.domain in (domain, bare) or rule.include_subdomains
-    ]
-    return next((r for r in matches if r.action == DomainRule.Action.BLOCK), matches[0] if matches else None)
+    if kind == IndicatorType.URL:
+        kind, value = host_of(value)
+    exact, parents = {value}, set()
+    if kind == IndicatorType.DOMAIN:
+        exact.add(strip_www(value))
+        labels = value.split('.')
+        parents = {'.'.join(labels[i:]) for i in range(1, len(labels) - 1)}
+    matches = [rule for rule in Rule.objects.filter(value__in=exact | parents)
+               if rule.value in exact or rule.include_subdomains]
+    return next((r for r in matches if r.action == Rule.Action.BLOCK), matches[0] if matches else None)
 
 
-def classify(data):
-    """Turn a Maltiverse record into (verdict, detail)."""
-    classification = data.get('classification')
-    tags = {str(tag).lower() for tag in data.get('tag') or []}
-    phishing = data.get('is_phishing') or data.get('is_storing_phishing')
-    listed = any(BAD_LABELS & set(item.get('labels') or []) for item in data.get('blacklist') or [])
-
-    if classification == 'malicious':
-        return Verdict.MALICIOUS, 'Maltiverse lists this domain as malicious.'
-    if classification == 'whitelist':
-        return Verdict.SAFE, 'Maltiverse lists this domain as trusted.'
-    if phishing or tags & DANGEROUS_TAGS or (classification == 'suspicious' and listed):
-        return Verdict.MALICIOUS, 'Maltiverse links this domain to phishing or malware.'
-    if classification == 'suspicious':
-        return Verdict.SUSPICIOUS, 'Maltiverse lists this domain as suspicious.'
-    if classification == 'neutral':
-        return Verdict.SAFE, 'Maltiverse has no known threats for this domain.'
-    return Verdict.UNVERIFIED, 'Maltiverse has no classification for this domain.'
+def find_reports(kind, value):
+    values = {value}
+    if kind == IndicatorType.DOMAIN:
+        values |= {strip_www(value), 'www.' + strip_www(value)}
+    # MySQL ignores case when it compares, but the path of a web address is case-sensitive.
+    return [report for report in Report.objects.filter(
+        status=Report.Status.APPROVED, indicator_type=kind, indicator__in=values) if report.indicator in values]
 
 
-def ask_maltiverse(domain):
-    if not settings.MALTIVERSE_API_KEY:
-        return Verdict.UNVERIFIED, 'No Maltiverse key is set up, so only the local lists were checked.'
-    try:
-        response = requests.get(
-            f'https://api.maltiverse.com/hostname/{quote(domain, safe="")}',
-            headers={'Authorization': f'Bearer {settings.MALTIVERSE_API_KEY}', 'Accept': 'application/json'},
-            timeout=10, allow_redirects=False,
-        )
-        if response.status_code == 404:
-            return Verdict.UNVERIFIED, 'Maltiverse has no record of this domain.'
-        if response.status_code in (401, 403):
-            return Verdict.UNVERIFIED, 'Maltiverse refused the request. Check the key and its quota.'
-        if response.status_code == 429:
-            return Verdict.UNVERIFIED, 'The Maltiverse request limit has been reached.'
-        response.raise_for_status()
-        data = response.json()
-        if not isinstance(data, dict):
-            raise ValueError('unexpected response')
-        if data.get('status') == 'fail':
-            if 'quota' in str(data.get('message', '')).lower():
-                return Verdict.UNVERIFIED, 'The Maltiverse request limit has been reached.'
-            return Verdict.UNVERIFIED, 'Maltiverse could not check this domain.'
-        return classify(data)
-    except (requests.RequestException, ValueError, TypeError, AttributeError) as error:
-        logger.warning('Maltiverse lookup failed: %s', type(error).__name__)
-        return Verdict.UNVERIFIED, 'Maltiverse could not be reached.'
+def report_findings(kind, value):
+    return [Finding('Employee report', REPORT_SCORES[r.severity], r.title) for r in find_reports(kind, value)]
 
 
-def check_domain(text):
-    domain = normalize_domain(text)
-    rule = find_rule(domain)
-    if rule:
-        if rule.action == DomainRule.Action.BLOCK:
-            return Result(domain, Verdict.MALICIOUS, 'Local blocklist', f'Matches the blocked domain {rule.domain}.')
-        return Result(domain, Verdict.SAFE, 'Local safelist', f'Matches the trusted domain {rule.domain}.')
-    verdict, detail = ask_maltiverse(strip_www(domain))
-    source = 'Maltiverse' if settings.MALTIVERSE_API_KEY else 'Local lists'
-    return Result(domain, verdict, source, detail)
+def combine(findings):
+    """Return (verdict, score, deciding finding). The worst answer wins."""
+    bad = [f for f in findings if f.score is not None and f.score >= SUSPICIOUS_FROM]
+    if bad:
+        worst = max(bad, key=lambda f: f.score)
+        score = min(100, worst.score + 5 * (len({f.source for f in bad}) - 1))
+        return (Verdict.MALICIOUS if score >= MALICIOUS_FROM else Verdict.SUSPICIOUS), score, worst
+    clean = next((f for f in findings if f.score is not None), None)
+    if clean:
+        return Verdict.SAFE, 0, clean
+    return Verdict.UNVERIFIED, None, None
+
+
+def check(text):
+    kind, value = parse(text)
+    rule = find_rule(kind, value)
+    if rule and rule.action == Rule.Action.BLOCK:
+        return Result(kind, value, Verdict.MALICIOUS, 100, 'Local blocklist', f'Matches the blocked entry {rule.value}.')
+
+    findings = report_findings(kind, value)
+    trusted = Finding('Local safelist', 0, f'Matches the trusted entry {rule.value}.') if rule else None
+    # A trusted site such as github.com can still host a bad page, so trust doesn't cover full web addresses.
+    if trusted and kind != IndicatorType.URL and not findings:
+        return Result(kind, value, Verdict.SAFE, 0, trusted.source, trusted.detail)
+
+    lookup = strip_www(value) if kind == IndicatorType.DOMAIN else value
+    findings += sources.ask_all(kind, lookup)
+    if kind == IndicatorType.URL and combine(findings)[0] in (Verdict.SAFE, Verdict.UNVERIFIED):
+        # Nothing bad on the page itself, so see whether its site is known to be bad.
+        host_kind, host = host_of(value)
+        about_host = report_findings(host_kind, host)
+        if not trusted:
+            about_host += sources.ask_all(host_kind, strip_www(host) if host_kind == IndicatorType.DOMAIN else host)
+        findings += [Finding(f.source, f.score, f'About {host}: {f.detail}')
+                     for f in about_host if f.score and f.score >= SUSPICIOUS_FROM]
+
+    verdict, score, deciding = combine(findings)
+    if deciding:
+        return Result(kind, value, verdict, score, deciding.source, deciding.detail, findings)
+    if not sources.configured():
+        detail = 'No threat sources are set up, so only the local lists and reports were checked.'
+    elif any(not f.answered for f in findings):
+        detail = 'Not enough sources answered to decide. Try again later.'
+    else:
+        detail = 'None of the threat sources know this one.'
+    return Result(kind, value, verdict, score, 'Local lists' if not findings else 'All sources', detail, findings)

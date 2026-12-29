@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% block title %}Blocklist and safelist{% endblock %}
+{% block content %}
+<h1>Blocklist and safelist</h1>
+<form class="filters" method="post">{% csrf_token %}{{ form.as_div }}<div><button>Add</button></div></form>
+<form class="filters" method="get"><div><label for="q">Search</label><input id="q" name="q" value="{{ q }}"></div><div><button>Search</button></div></form>
+<div class="scroll"><table>
+  <thead><tr><th>List</th><th>Entry</th><th>Type</th><th>Subdomains</th><th>Note</th><th>Added by</th><th></th></tr></thead>
+  <tbody>
+  {% for rule in page %}<tr><td><span class="tag {% if rule.action == 'block' %}malicious{% else %}safe{% endif %}">{% if rule.action == 'block' %}Blocklist{% else %}Safelist{% endif %}</span></td><td class="value">{{ rule.value }}</td><td>{{ rule.get_indicator_type_display }}</td><td>{% if rule.indicator_type == 'domain' %}{{ rule.include_subdomains|yesno:"Included,Not included" }}{% endif %}</td><td>{{ rule.note }}</td><td>{{ rule.created_by.username|default:"" }}</td><td><form method="post" action="{% url 'rule_delete' rule.pk %}">{% csrf_token %}<button class="quiet" aria-label="Remove {{ rule.value }}">Remove</button></form></td></tr>
+  {% empty %}<tr><td colspan="7">Nothing found.</td></tr>{% endfor %}
+  </tbody>
+</table></div>
+{% include 'threats/_pages.html' %}
+{% endblock %}

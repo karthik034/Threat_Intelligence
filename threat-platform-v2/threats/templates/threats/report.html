@@ -1,0 +1,33 @@
+{% extends 'base.html' %}
+{% block title %}{{ report.title }}{% endblock %}
+{% block content %}
+<section class="medium">
+  <h1>{{ report.title }}</h1>
+  <table class="facts">
+    <tr><th scope="row">{{ report.get_indicator_type_display }}</th><td class="value">{{ report.indicator }}</td></tr>
+    <tr><th scope="row">Severity</th><td>{{ report.get_severity_display }}</td></tr>
+    <tr><th scope="row">Status</th><td>{{ report.get_status_display }}{% if report.reviewed_by %} by {{ report.reviewed_by.username }}, {{ report.reviewed_at|date:"j M Y, H:i" }}{% endif %}</td></tr>
+    {% if report.review_note %}<tr><th scope="row">Review note</th><td>{{ report.review_note|linebreaksbr }}</td></tr>{% endif %}
+    {% if report.tags %}<tr><th scope="row">Tags</th><td>{{ report.tag_list|join:", " }}</td></tr>{% endif %}
+    <tr><th scope="row">Reported by</th><td>{{ report.reported_by.username|default:"a removed account" }}, {{ report.created_at|date:"j M Y, H:i" }}</td></tr>
+    {% if report.shared_to_misp_at %}<tr><th scope="row">MISP</th><td>Shared {{ report.shared_to_misp_at|date:"j M Y, H:i" }}</td></tr>{% endif %}
+  </table>
+  {{ report.description|linebreaks }}
+
+  {% if review %}
+  <h2>{% if report.status == 'pending' %}Review{% else %}Change the decision{% endif %}</h2>
+  <form method="post" action="{% url 'report_review' report.pk %}">{% csrf_token %}{{ review.as_div }}<button>Save decision</button></form>
+  {% if report.status == 'approved' and not report.shared_to_misp_at %}
+  <h2>Share to MISP</h2>
+  {% if misp_ready %}<p>Sends the title, description, severity, tags and indicator. Employee names and comments stay here.</p>
+  <form method="post" action="{% url 'report_share' report.pk %}">{% csrf_token %}<button>Share to MISP</button></form>
+  {% else %}<p>Add your MISP address and key to the .env file to share this.</p>{% endif %}
+  {% endif %}
+  {% endif %}
+
+  <h2>Comments</h2>
+  {% for comment in comments %}<div class="comment"><strong>{{ comment.author.username|default:"Removed account" }}</strong> <span class="helptext">{{ comment.created_at|date:"j M Y, H:i" }}</span>{{ comment.text|linebreaks }}</div>
+  {% empty %}<p>No comments yet.</p>{% endfor %}
+  <form method="post">{% csrf_token %}{{ form.as_div }}<button>Add comment</button></form>
+</section>
+{% endblock %}

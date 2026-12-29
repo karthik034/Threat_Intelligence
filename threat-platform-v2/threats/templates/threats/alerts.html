@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+{% block title %}Alerts{% endblock %}
+{% block content %}
+<section class="medium">
+  <h1>Alerts</h1>
+  {% if unread_alerts %}<form method="post">{% csrf_token %}<button>Mark all as read</button></form>{% endif %}
+  {% for alert in page %}<div class="comment">{% if not alert.read %}<strong>New</strong> {% endif %}<span class="helptext">{{ alert.created_at|date:"j M Y, H:i" }}</span><p>{% if alert.link %}<a href="{{ alert.link }}">{{ alert.text }}</a>{% else %}{{ alert.text }}{% endif %}</p></div>
+  {% empty %}<p>No alerts.</p>{% endfor %}
+  {% include 'threats/_pages.html' %}
+</section>
+{% endblock %}

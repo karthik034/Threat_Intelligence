@@ -3,19 +3,21 @@
 {% block content %}
 <h1>Dashboard</h1>
 <div class="stats">
-  <div><strong>{{ total }}</strong>Domains checked</div>
+  <div><strong>{{ total }}</strong>Checks made</div>
+  <div><strong>{{ pending }}</strong><a href="{% url 'reports' %}?status=pending">Reports to review</a></div>
   <div><strong>{{ failed }}</strong>Failed logins</div>
   <div><strong>{{ employees }}</strong>Active accounts</div>
 </div>
+<p>Threat sources in use: {{ sources|join:', '|default:'none yet. Add your keys to the .env file.' }}</p>
 <h2>Results</h2>
 <table class="bars">
   {% for value, label, count in verdicts %}<tr><th scope="row">{{ label }}</th><td><progress class="{{ value }}" max="{{ total|default:1 }}" value="{{ count }}"></progress></td><td>{{ count }}</td></tr>{% endfor %}
 </table>
-<h2>Latest malicious domains</h2>
+<h2>Latest malicious results</h2>
 <div class="scroll"><table>
-  <thead><tr><th>Date</th><th>Employee</th><th>Domain</th><th>Source</th></tr></thead>
+  <thead><tr><th>Date</th><th>Employee</th><th>Checked</th><th>Source</th></tr></thead>
   <tbody>
-  {% for event in threats %}<tr><td>{{ event.created_at|date:"j M Y, H:i" }}</td><td>{{ event.username }}</td><td>{{ event.domain }}</td><td>{{ event.source }}</td></tr>
+  {% for event in threats %}<tr><td>{{ event.created_at|date:"j M Y, H:i" }}</td><td>{{ event.username }}</td><td>{{ event.indicator|truncatechars:80 }}</td><td>{{ event.source }}</td></tr>
   {% empty %}<tr><td colspan="4">None found so far.</td></tr>{% endfor %}
   </tbody>
 </table></div>

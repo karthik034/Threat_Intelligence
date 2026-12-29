@@ -1,0 +1,19 @@
+{% extends 'base.html' %}
+{% block title %}Threat reports{% endblock %}
+{% block content %}
+<h1>Threat reports</h1>
+<p><a class="button" href="{% url 'report_add' %}">Report a threat</a>{% if user.is_staff %} <a href="{% url 'reports_export' %}">Download approved reports as STIX</a>{% endif %}</p>
+<form class="filters" method="get">
+  <div><label for="q">Search</label><input id="q" name="q" value="{{ q }}"></div>
+  <div><label for="status">Status</label><select id="status" name="status"><option value="">All</option>{% for value, label in statuses %}<option value="{{ value }}"{% if value == status %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+  <div><button>Filter</button></div>
+</form>
+<div class="scroll"><table>
+  <thead><tr><th>Date</th><th>Report</th><th>About</th><th>Severity</th><th>Tags</th><th>Status</th><th>Reported by</th></tr></thead>
+  <tbody>
+  {% for report in page %}<tr><td>{{ report.created_at|date:"j M Y" }}</td><td><a href="{% url 'report' report.pk %}">{{ report.title }}</a></td><td class="value">{{ report.indicator|truncatechars:80 }}</td><td>{{ report.get_severity_display }}</td><td>{{ report.tag_list|join:", " }}</td><td>{{ report.get_status_display }}</td><td>{{ report.reported_by.username|default:"" }}</td></tr>
+  {% empty %}<tr><td colspan="7">No reports found.</td></tr>{% endfor %}
+  </tbody>
+</table></div>
+{% include 'threats/_pages.html' %}
+{% endblock %}
