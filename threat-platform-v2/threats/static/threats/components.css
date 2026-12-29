@@ -251,7 +251,7 @@ pre code{overflow-wrap:normal}
 .toc{display:none}
 .verdict{gap:20px 28px}
 }
-@media(max-width:1180px){
+@media(max-width:1260px){
 td.date{white-space:normal}
 :is(th,td){padding-inline:9px}
 td.value,[data-columns=log] td.value{min-width:170px}
