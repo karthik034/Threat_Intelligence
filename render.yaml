@@ -1,0 +1,29 @@
+# Puts version 2 online with Render: https://render.com/docs/blueprint-spec
+databases:
+  - name: threat-platform-db
+    plan: free
+
+services:
+  - type: web
+    name: threat-platform
+    runtime: docker
+    plan: free
+    rootDir: threat-platform-v2
+    healthCheckPath: /health/
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: ADMIN_USERNAME
+        value: admin
+      - key: ADMIN_PASSWORD
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: threat-platform-db
+          property: connectionString
+      - key: HTTPS
+        value: "True"
+      - key: BEHIND_PROXY
+        value: "True"
+      - key: CLIENT_IP_HEADER
+        value: CF-Connecting-IP

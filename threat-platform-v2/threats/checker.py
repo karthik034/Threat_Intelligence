@@ -1,7 +1,7 @@
 """Combine the local lists, approved reports and outside sources into one answer."""
 from dataclasses import dataclass, field
 
-from . import sources
+from . import feeds, sources
 from .indicators import host_of, parse, strip_www
 from .models import Event, IndicatorType, Report, Rule
 from .sources import Finding
@@ -46,8 +46,15 @@ def find_reports(kind, value):
         status=Report.Status.APPROVED, indicator_type=kind, indicator__in=values) if report.indicator in values]
 
 
-def report_findings(kind, value):
-    return [Finding('Employee report', REPORT_SCORES[r.severity], r.title) for r in find_reports(kind, value)]
+def local_findings(kind, value):
+    """What employees reported and what the downloaded feeds say. Nothing leaves this computer."""
+    values = {value}
+    if kind == IndicatorType.DOMAIN:
+        values |= {strip_www(value), 'www.' + strip_www(value)}
+    findings = [Finding('Employee report', REPORT_SCORES[r.severity], r.title) for r in find_reports(kind, value)]
+    for name, entry in {entry.feed.name: entry for entry in feeds.find(values)}.items():
+        findings.append(Finding(name, entry.feed.score, entry.event.title if entry.event else 'On this threat list.'))
+    return findings
 
 
 def combine(findings):
@@ -69,7 +76,7 @@ def check(text):
     if rule and rule.action == Rule.Action.BLOCK:
         return Result(kind, value, Verdict.MALICIOUS, 100, 'Local blocklist', f'Matches the blocked entry {rule.value}.')
 
-    findings = report_findings(kind, value)
+    findings = local_findings(kind, value)
     trusted = Finding('Local safelist', 0, f'Matches the trusted entry {rule.value}.') if rule else None
     # A trusted site such as github.com can still host a bad page, so trust doesn't cover full web addresses.
     if trusted and kind != IndicatorType.URL and not findings:
@@ -80,7 +87,7 @@ def check(text):
     if kind == IndicatorType.URL and combine(findings)[0] in (Verdict.SAFE, Verdict.UNVERIFIED):
         # Nothing bad on the page itself, so see whether its site is known to be bad.
         host_kind, host = host_of(value)
-        about_host = report_findings(host_kind, host)
+        about_host = local_findings(host_kind, host)
         if not trusted:
             about_host += sources.ask_all(host_kind, strip_www(host) if host_kind == IndicatorType.DOMAIN else host)
         findings += [Finding(f.source, f.score, f'About {host}: {f.detail}')
@@ -90,9 +97,9 @@ def check(text):
     if deciding:
         return Result(kind, value, verdict, score, deciding.source, deciding.detail, findings)
     if not sources.configured():
-        detail = 'No threat sources are set up, so only the local lists and reports were checked.'
+        detail = 'No threat sources are set up, so only the lists, reports and feeds here were checked.'
     elif any(not f.answered for f in findings):
         detail = 'Not enough sources answered to decide. Try again later.'
     else:
         detail = 'None of the threat sources know this one.'
-    return Result(kind, value, verdict, score, 'Local lists' if not findings else 'All sources', detail, findings)
+    return Result(kind, value, verdict, score, 'Local data' if not findings else 'All sources', detail, findings)

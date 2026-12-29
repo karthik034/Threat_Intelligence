@@ -2,11 +2,11 @@
 {% block title %}Threat reports{% endblock %}
 {% block content %}
 <h1>Threat reports</h1>
-<p><a class="button" href="{% url 'report_add' %}">Report a threat</a>{% if user.is_staff %} <a href="{% url 'reports_export' %}">Download approved reports as STIX</a>{% endif %}</p>
+<p class="row"><a class="button" href="{% url 'report_add' %}">Report a threat</a>{% if user.is_staff %} <a class="button second" href="{% url 'reports_export' %}">Download approved reports as STIX</a>{% endif %}</p>
 <form class="filters" method="get">
   <div><label for="q">Search</label><input id="q" name="q" value="{{ q }}"></div>
   <div><label for="status">Status</label><select id="status" name="status"><option value="">All</option>{% for value, label in statuses %}<option value="{{ value }}"{% if value == status %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
-  <div><button>Filter</button></div>
+  <div><button class="second">Filter</button></div>
 </form>
 <div class="scroll"><table>
   <thead><tr><th>Date</th><th>Report</th><th>About</th><th>Severity</th><th>Tags</th><th>Status</th><th>Reported by</th></tr></thead>

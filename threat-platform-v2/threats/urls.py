@@ -1,7 +1,7 @@
 from django.contrib.auth.views import LoginView, LogoutView
 from django.urls import path
 
-from . import views
+from . import api, views
 from .forms import LoginForm
 
 urlpatterns = [
@@ -22,6 +22,17 @@ urlpatterns = [
     path('lists/', views.rules, name='rules'),
     path('lists/<int:pk>/delete/', views.rule_delete, name='rule_delete'),
     path('dashboard/', views.dashboard, name='dashboard'),
+    path('dashboard/data/', views.dashboard_data, name='dashboard_data'),
+    path('feeds/', views.feed_list, name='feeds'),
+    path('feeds/<int:pk>/', views.feed_events, name='feed'),
+    path('feeds/<int:pk>/action/', views.feed_action, name='feed_action'),
+    path('api/', views.api_keys, name='api_keys'),
+    path('api/keys/<int:pk>/delete/', views.api_key_delete, name='api_key_delete'),
+    path('api/v1/check', api.check, name='api_check'),
+    path('api/v1/reports', api.reports, name='api_reports'),
+    path('api/v1/log', api.log, name='api_log'),
+    path('api/v1/indicators', api.indicators, name='api_indicators'),
+    path('api/v1/stats', api.statistics, name='api_stats'),
     path('failed-logins/', views.failed_logins, name='failed_logins'),
     path('employees/', views.employees, name='employees'),
     path('employees/add/', views.employee_add, name='employee_add'),

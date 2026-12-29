@@ -5,7 +5,8 @@ from django.contrib.auth.forms import AuthenticationForm, BaseUserCreationForm
 from django.utils import timezone
 
 from .indicators import parse, strip_www
-from .models import Comment, Event, IndicatorType, Report, Rule, User
+from .models import Comment, Event, Feed, IndicatorType, Report, Rule, User
+from .network import client_ip
 
 WINDOW = timedelta(minutes=15)
 MAX_PER_ACCOUNT = 5
@@ -16,7 +17,7 @@ class LoginForm(AuthenticationForm):
     """Stop password guessing, counting recent failures from the same address."""
 
     def clean(self):
-        ip = self.request.META.get('REMOTE_ADDR') or None
+        ip = client_ip(self.request)
         username = self.cleaned_data.get('username') or ''
         recent = Event.objects.filter(
             kind=Event.Kind.LOGIN_FAILED, ip_address=ip, created_at__gte=timezone.now() - WINDOW)
@@ -49,6 +50,7 @@ class LogFilterForm(forms.Form):
     q = forms.CharField(required=False, max_length=200, label='Search')
     verdict = forms.ChoiceField(required=False, label='Result', choices=[('', 'All'), *Event.Verdict.choices])
     kind = forms.ChoiceField(required=False, label='Type', choices=[('', 'All'), *IndicatorType.choices])
+    source = forms.CharField(required=False, max_length=50, widget=forms.HiddenInput)
     start = forms.DateField(required=False, label='From', widget=forms.DateInput(attrs={'type': 'date'}))
     end = forms.DateField(required=False, label='To', widget=forms.DateInput(attrs={'type': 'date'}))
 
@@ -93,6 +95,23 @@ class ReportForm(forms.ModelForm):
     def clean_tags(self):
         tags = [' '.join(tag.split()).lower() for tag in self.cleaned_data['tags'].split(',')]
         return ','.join(dict.fromkeys(tag for tag in tags if tag))
+
+
+class FeedForm(forms.ModelForm):
+    class Meta:
+        model = Feed
+        fields = ['name', 'url', 'format', 'terms']
+        help_texts = {'url': 'For a MISP feed, the folder that holds manifest.json.'}
+
+    def clean_url(self):
+        url = self.cleaned_data['url'].rstrip('/')
+        if not url.startswith('https://'):
+            raise forms.ValidationError('The address must start with https://.')
+        return url
+
+
+class ApiKeyForm(forms.Form):
+    name = forms.CharField(max_length=100, label='What is the key for?')
 
 
 class CommentForm(forms.ModelForm):

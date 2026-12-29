@@ -125,3 +125,59 @@ class Alert(models.Model):
     class Meta:
         ordering = ['-created_at', '-id']
         indexes = [models.Index(fields=['user', 'read'])]
+
+
+class Feed(models.Model):
+    class Format(models.TextChoices):
+        MISP = 'misp', 'MISP feed'
+        TEXT = 'text', 'Text list'
+
+    name = models.CharField(max_length=100, unique=True)
+    url = models.URLField(max_length=500, verbose_name='Address')
+    format = models.CharField(max_length=5, choices=Format.choices, default=Format.MISP)
+    terms = models.CharField(max_length=200, blank=True)
+    enabled = models.BooleanField(default=True)
+    score = models.PositiveSmallIntegerField(default=80)
+    entry_count = models.PositiveIntegerField(default=0)
+    started_at = models.DateTimeField(null=True, blank=True)
+    attempted_at = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(null=True, blank=True)
+    error = models.CharField(max_length=200, blank=True)
+
+    class Meta:
+        ordering = ['name']
+
+
+class FeedEvent(models.Model):
+    feed = models.ForeignKey(Feed, on_delete=models.CASCADE, related_name='events')
+    uuid = models.UUIDField()
+    title = models.CharField(max_length=300)
+    tags = models.CharField(max_length=500, blank=True)
+    date = models.DateField()
+    timestamp = models.BigIntegerField()
+
+    class Meta:
+        ordering = ['-date', '-id']
+        constraints = [models.UniqueConstraint(fields=['feed', 'uuid'], name='one_event_per_feed')]
+
+
+class FeedEntry(models.Model):
+    feed = models.ForeignKey(Feed, on_delete=models.CASCADE, related_name='entries')
+    event = models.ForeignKey(FeedEvent, null=True, on_delete=models.CASCADE, related_name='entries')
+    indicator_type = models.CharField(max_length=10, choices=IndicatorType.choices)
+    value = models.CharField(max_length=2048)
+    # SHA-256 of the value. MySQL can't index a column as long as value.
+    digest = models.CharField(max_length=64, db_index=True)
+
+
+class ApiKey(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='api_keys')
+    name = models.CharField(max_length=100)
+    # Only a hash is stored, so a key can be shown once and never read back.
+    digest = models.CharField(max_length=64, unique=True)
+    hint = models.CharField(max_length=12)
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_used_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-created_at']

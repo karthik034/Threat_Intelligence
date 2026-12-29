@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% block title %}API keys{% endblock %}
+{% block content %}
+<h1>API keys</h1>
+<p class="lead">Let your own scripts and tools use this platform. A key can do what you can do, so keep it secret.</p>
+{% if new_key %}<section class="card" role="status"><h2>Your new key</h2><p>Copy it now. It can't be shown again.</p><p><code class="key" id="new-key">{{ new_key }}</code></p><button type="button" class="second" data-copy="new-key">Copy key</button></section>{% endif %}
+<section class="card narrow-card"><h2>Create a key</h2><form method="post">{% csrf_token %}{{ form.as_div }}<button>Create key</button></form></section>
+{% if keys %}<div class="scroll"><table>
+  <thead><tr><th>Name</th><th>Starts with</th><th>Created</th><th>Last used</th><th></th></tr></thead>
+  <tbody>{% for key in keys %}<tr><td>{{ key.name }}</td><td><code>{{ key.hint }}</code></td><td>{{ key.created_at|date:"j M Y" }}</td><td>{{ key.last_used_at|date:"j M Y, H:i"|default:"Never" }}</td><td><form method="post" action="{% url 'api_key_delete' key.pk %}">{% csrf_token %}<button class="quiet" aria-label="Delete {{ key.name }}">Delete</button></form></td></tr>{% endfor %}</tbody>
+</table></div>{% endif %}
+<h2>How to use it</h2>
+<p>Send the key with each request. The limit is 60 requests a minute.</p>
+<pre><code>curl {{ base }}check \
+  -H "Authorization: Bearer YOUR_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"indicator": "example.com"}'</code></pre>
+<div class="scroll"><table>
+  <thead><tr><th>Request</th><th>What it does</th></tr></thead>
+  <tbody>
+  <tr><td><code>POST {{ base }}check</code></td><td>Checks an <code>indicator</code> and adds it to the shared log.</td></tr>
+  <tr><td><code>GET {{ base }}reports</code></td><td>Lists the threat reports you can see.</td></tr>
+  <tr><td><code>POST {{ base }}reports</code></td><td>Sends a report. Needs <code>indicator</code>, <code>title</code> and <code>description</code>. Can include <code>severity</code> and <code>tags</code>.</td></tr>
+  <tr><td><code>GET {{ base }}log</code></td><td>Lists the shared log. Filters: <code>q</code>, <code>verdict</code>, <code>kind</code>, <code>source</code>, <code>start</code>, <code>end</code>.</td></tr>
+  <tr><td><code>GET {{ base }}indicators</code></td><td>Lists everything on the blocklist or in an approved report, for example to load into a firewall.</td></tr>
+  <tr><td><code>GET {{ base }}stats</code></td><td>Dashboard figures for <code>days</code> 7, 30 or 90. Administrators only.</td></tr>
+  </tbody>
+</table></div>
+{% endblock %}

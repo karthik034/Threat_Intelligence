@@ -17,10 +17,11 @@ from django.test import SimpleTestCase, TestCase, TransactionTestCase, override_
 from django.urls import reverse
 from django.utils import timezone
 
-from . import sources
+from . import feeds, sources, stats
+from .api import create_key
 from .checker import check, combine
 from .indicators import parse
-from .models import Alert, Event, Report, Rule, User
+from .models import Alert, ApiKey, Event, Feed, FeedEntry, Report, Rule, User
 from .sources import Finding
 
 PASSWORD = 'Correct-horse-42'
@@ -30,7 +31,8 @@ def reply(status=200, data=None):
     return MagicMock(status_code=status, json=lambda: data)
 
 
-NO_KEYS = dict(MALTIVERSE_API_KEY='', VIRUSTOTAL_API_KEY='', URLHAUS_AUTH_KEY='', MISP_URL='', MISP_KEY='')
+NO_KEYS = dict(MALTIVERSE_API_KEY='', VIRUSTOTAL_API_KEY='', URLHAUS_AUTH_KEY='', MISP_URL='', MISP_KEY='',
+               AUTO_UPDATE_FEEDS=False)
 
 
 @override_settings(**NO_KEYS)
@@ -48,10 +50,10 @@ class Base(TestCase):
 
 
 class AccessTests(Base):
-    admin_pages = ['dashboard', 'failed_logins', 'employees', 'employee_add', 'rules']
+    admin_pages = ['dashboard', 'failed_logins', 'employees', 'employee_add', 'rules', 'feeds', 'dashboard_data']
 
     def test_every_page_needs_login(self):
-        for name in ['home', 'check', 'log', 'reports', 'report_add', 'alerts', 'password_change', *self.admin_pages]:
+        for name in ['home', 'check', 'log', 'reports', 'report_add', 'alerts', 'api_keys', 'password_change', *self.admin_pages]:
             for method in (self.client.get, self.client.post):
                 response = method(reverse(name))
                 self.assertEqual(response.status_code, 302, name)
@@ -67,7 +69,7 @@ class AccessTests(Base):
 
     def test_pages_render(self):
         self.client.force_login(self.admin)
-        for name in ['check', 'log', 'reports', 'report_add', 'alerts', 'password_change', *self.admin_pages]:
+        for name in ['check', 'log', 'reports', 'report_add', 'alerts', 'api_keys', 'password_change', *self.admin_pages]:
             self.assertEqual(self.client.get(reverse(name)).status_code, 200, name)
         for name in ('employee_edit', 'employee_password'):
             self.assertEqual(self.client.get(reverse(name, args=[self.ravi.pk])).status_code, 200, name)
@@ -403,6 +405,201 @@ class ReportTests(Base):
             self.assertIn('evil.org', event)
             self.assertNotIn('ravi', event)
             client.publish.assert_not_called()
+
+
+MISP_ID = '39c01a8b-90c3-4b92-bc20-77756ad24c39'
+
+
+class FeedTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.feed = Feed.objects.create(name='F', url='https://feed.example', format='misp')
+        self.files = {
+            'manifest.json': {MISP_ID: {'timestamp': '100'}, '../../etc/passwd': {'timestamp': '1'}},
+            f'{MISP_ID}.json': {'Event': {
+                'info': 'Campaign <x>', 'date': '2026-12-10', 'Tag': [{'name': 'tlp:clear'}],
+                'Attribute': [
+                    {'type': 'domain', 'value': 'Evil-feed.org', 'to_ids': True},
+                    {'type': 'domain', 'value': 'news.org', 'to_ids': False},
+                    {'type': 'domain|ip', 'value': 'two.org|9.9.9.9', 'to_ids': True},
+                    {'type': 'ip-dst', 'value': '10.0.0.1', 'to_ids': True},
+                    {'type': 'comment', 'value': 'x', 'to_ids': True}],
+                'Object': [{'Attribute': [{'type': 'sha256', 'value': 'a' * 64, 'to_ids': True}]}]}}}
+
+    def update(self, feed=None):
+        self.asked = []
+
+        def get(url, **kwargs):
+            name = url.rsplit('/', 1)[-1]
+            self.asked.append(url)
+            body = self.files.get(name)
+            response = MagicMock(status_code=200 if body is not None else 404, url=url)
+            response.iter_content.return_value = [body.encode() if isinstance(body, str) else json.dumps(body).encode()]
+            response.__enter__.return_value = response
+            return response
+        with patch('threats.feeds.requests.get', side_effect=get):
+            worked = feeds.update(feed or self.feed)
+        (feed or self.feed).refresh_from_db()
+        return worked
+
+    def test_misp_feed(self):
+        self.assertTrue(self.update())
+        self.assertEqual(set(FeedEntry.objects.values_list('value', flat=True)),
+                         {'evil-feed.org', 'two.org', '9.9.9.9', 'a' * 64})
+        self.assertFalse(any('passwd' in url for url in self.asked))
+        result = check('www.evil-feed.org')
+        self.assertEqual((result.verdict, result.score, result.source, result.detail), ('malicious', 80, 'F', 'Campaign <x>'))
+        self.assertEqual(check('https://evil-feed.org/login').verdict, 'malicious')
+        self.assertEqual(check('A' * 64).verdict, 'malicious')
+        self.assertEqual(check('news.org').verdict, 'unverified')
+        self.client.force_login(self.ravi)
+        self.assertContains(self.client.get(reverse('feed', args=[self.feed.pk])), 'Campaign &lt;x&gt;')
+        self.update()
+        self.assertEqual(len(self.asked), 1)
+        self.files['manifest.json'] = {}
+        self.update()
+        self.assertFalse(FeedEntry.objects.exists())
+
+    def test_turned_off_feed_is_ignored(self):
+        self.update()
+        self.client.force_login(self.admin)
+        self.client.post(reverse('feed_action', args=[self.feed.pk]), {'action': 'disable'})
+        self.assertEqual(check('evil-feed.org').verdict, 'unverified')
+
+    def test_text_feed_keeps_old_entries_on_failure(self):
+        feed = Feed.objects.create(name='T', url='https://feed.example/list.txt', format='text')
+        self.files['list.txt'] = '# note\n9.9.9.9\t5\nhttp://a.org/x\njunk\n'
+        self.assertTrue(self.update(feed))
+        self.assertEqual(feed.entry_count, 2)
+        for bad in ('', None):
+            self.files['list.txt'] = bad
+            self.assertFalse(self.update(feed))
+            self.assertTrue(feed.error)
+            self.assertEqual(feed.entry_count, 2)
+
+    def test_running_update_is_not_started_twice(self):
+        Feed.objects.filter(pk=self.feed.pk).update(started_at=timezone.now())
+        self.assertFalse(self.update())
+        self.assertEqual(self.asked, [])
+
+    def test_updates_only_when_due(self):
+        with override_settings(AUTO_UPDATE_FEEDS=True), patch('threats.feeds.update_in_background') as start:
+            feeds.update_if_due()
+            self.assertEqual(start.call_args.args[0], [self.feed])
+            Feed.objects.update(updated_at=timezone.now(), attempted_at=timezone.now())
+            feeds.update_if_due()
+            self.assertEqual(start.call_args.args[0], [])
+
+
+class ApiTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.key = create_key(self.ravi, 'script')
+
+    def call(self, name, data=None, key=None, **query):
+        headers = {'Authorization': f'Bearer {key or self.key}'}
+        url = reverse('api_' + name)
+        if data is None:
+            return self.client.get(url, query, headers=headers)
+        return self.client.post(url, data, content_type='application/json', headers=headers)
+
+    def test_key_is_required_and_not_stored(self):
+        self.assertFalse(ApiKey.objects.filter(digest=self.key).exists())
+        self.client.force_login(self.admin)
+        for name in ('check', 'reports', 'log', 'indicators', 'stats'):
+            self.assertEqual(self.client.get(reverse('api_' + name)).status_code, 401, name)
+            self.assertEqual(self.call(name, key='wrong').status_code, 401, name)
+        User.objects.filter(pk=self.ravi.pk).update(is_active=False)
+        self.assertEqual(self.call('log').status_code, 401)
+
+    def test_check_and_log(self):
+        reply = self.call('check', {'indicator': 'bad.example'})
+        self.assertEqual((reply.status_code, reply.json()['verdict'], reply.json()['score']), (200, 'malicious', 100))
+        self.assertEqual(Event.objects.get().user, self.ravi)
+        self.assertEqual(self.call('log', verdict='malicious').json()['count'], 1)
+        self.assertEqual(self.call('log', verdict='safe').json()['count'], 0)
+        for bad in ({}, {'indicator': 'x y'}, {'indicator': 5}, []):
+            self.assertEqual(self.call('check', bad).status_code, 400, bad)
+        self.assertEqual(self.call('check').status_code, 405)
+
+    def test_reports_follow_the_same_rules(self):
+        reply = self.call('reports', {'indicator': 'evil.org', 'title': 'T', 'description': 'D', 'tags': ['a', 'b']})
+        self.assertEqual((reply.status_code, reply.json()['status'], reply.json()['tags']), (201, 'pending', ['a', 'b']))
+        other = create_key(User.objects.create_user('asha', password=PASSWORD), 'k')
+        self.assertEqual(self.call('reports', key=other).json()['count'], 0)
+        self.assertEqual(self.call('reports').json()['count'], 1)
+        self.assertNotIn('evil.org', [i['indicator'] for i in self.call('indicators').json()['results']])
+        Report.objects.update(status='approved')
+        self.assertEqual({i['indicator'] for i in self.call('indicators').json()['results']}, {'evil.org', 'bad.example'})
+        self.assertEqual(self.call('stats').status_code, 403)
+        self.assertEqual(self.call('stats', key=create_key(self.admin, 'k')).status_code, 200)
+
+    def test_rate_limit(self):
+        with patch('threats.api.REQUESTS_PER_MINUTE', 2):
+            codes = [self.call('log').status_code for _ in range(4)]
+        self.assertIn(429, codes)
+
+    def test_key_page(self):
+        self.client.force_login(self.ravi)
+        page = self.client.post(reverse('api_keys'), {'name': 'new'})
+        self.assertEqual(self.call('log', key=page.context['new_key']).status_code, 200)
+        self.assertNotContains(self.client.get(reverse('api_keys')), page.context['new_key'])
+        self.client.force_login(self.admin)
+        url = reverse('api_key_delete', args=[ApiKey.objects.first().pk])
+        self.assertEqual(self.client.post(url).status_code, 404)
+        self.client.force_login(self.ravi)
+        self.client.post(url)
+        self.assertEqual(ApiKey.objects.count(), 1)
+
+
+class DashboardTests(Base):
+    def test_figures_match_the_log(self):
+        now = timezone.now()
+        for age, verdict in [(0, 'safe'), (0, 'malicious'), (6, 'malicious'), (7, 'safe'), (89, 'safe'), (90, 'safe')]:
+            Event.objects.create(kind='domain_check', indicator_type='domain', indicator='a.org', source='S',
+                                 verdict=verdict, created_at=now - timezone.timedelta(days=age))
+        for days, total in (('7', 3), ('30', 4), ('90', 5), ('junk', 4)):
+            data = stats.summary(days)
+            self.assertEqual(data['total'], total, days)
+            self.assertEqual(sum(c[v] for c in data['columns'] for v in stats.VERDICTS), total, days)
+        self.assertEqual(stats.summary('7')['sources'], [{'key': 'S', 'label': 'S', 'count': 2}])
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get(reverse('dashboard_data'), {'days': 7}).json()['total'], 3)
+
+
+class SetupTests(TestCase):
+    def run_setup(self, **env):
+        with patch.dict(os.environ, env):
+            call_command('setup', stdout=MagicMock())
+
+    def test_first_start_and_restart(self):
+        env = {'ADMIN_USERNAME': 'chief', 'ADMIN_PASSWORD': PASSWORD}
+        self.run_setup(**env)
+        chief = User.objects.get()
+        self.assertTrue(chief.is_staff and chief.must_change_password and chief.check_password(PASSWORD))
+        self.assertEqual(Feed.objects.count(), len(feeds.DEFAULT_FEEDS))
+        Feed.objects.filter(name='IPsum').update(enabled=False)
+        Rule.objects.all().delete()
+        self.run_setup(**env)
+        self.assertEqual((User.objects.count(), Rule.objects.count()), (1, 0))
+        self.assertFalse(Feed.objects.get(name='IPsum').enabled)
+
+    def test_without_a_terminal_it_does_not_ask(self):
+        with patch('sys.stdin.isatty', return_value=False):
+            self.run_setup(ADMIN_PASSWORD='')
+        self.assertFalse(User.objects.exists())
+
+
+class HostingTests(Base):
+    def test_health_check_ignores_host_and_https(self):
+        with override_settings(SECURE_SSL_REDIRECT=True, ALLOWED_HOSTS=['x.example']):
+            self.assertEqual(self.client.get('/health/', headers={'host': '10.1.1.1'}).status_code, 200)
+
+    def test_client_address_header(self):
+        for name, want in (('', '127.0.0.1'), ('CF-Connecting-IP', '9.9.9.9')):
+            with override_settings(CLIENT_IP_HEADER=name):
+                self.client.post(reverse('login'), {'username': 'x', 'password': 'x'}, headers={'CF-Connecting-IP': '9.9.9.9'})
+            self.assertEqual(Event.objects.first().ip_address, want)
 
 
 class AlertTests(Base):

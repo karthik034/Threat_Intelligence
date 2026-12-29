@@ -1,8 +1,16 @@
 {% extends 'base.html' %}
+{% load static %}
 {% block title %}Log in{% endblock %}
 {% block content %}
-<section class="narrow">
-  <h1>Log in</h1>
-  <form method="post">{% csrf_token %}{{ form.as_div }}<input type="hidden" name="next" value="{{ next }}"><button>Log in</button></form>
-</section>
+<div class="welcome">
+  <div class="pitch">
+    <img src="{% static 'threats/icon.svg' %}" alt="" width="56" height="56">
+    <h1>Check it before you open it</h1>
+    <p>Look up any domain, IP address, web address or file hash, and see what your colleagues have reported.</p>
+  </div>
+  <section class="card">
+    <h2>Log in</h2>
+    <form method="post">{% csrf_token %}{{ form.as_div }}<input type="hidden" name="next" value="{{ next }}"><button>Log in</button></form>
+  </section>
+</div>
 {% endblock %}

@@ -1,28 +1,34 @@
 {% extends 'base.html' %}
 {% block title %}Check{% endblock %}
 {% block content %}
-<section class="narrow">
-  <h1>Is it safe?</h1>
-  <form method="post">{% csrf_token %}{{ form.as_div }}<button>Check</button></form>
-  <p class="helptext">Everyone here can see what you check, and it is sent to the threat sources your administrator set up. Don't enter private links.</p>
-  {% if result %}
-  <div class="result {{ result.verdict }}" role="status">
-    <h2>{{ result.value }}: {{ result.verdict }}</h2>
-    {% if result.score is not None %}<p>Risk score: <strong>{{ result.score }}</strong> out of 100</p>{% endif %}
-    <p>{{ result.detail }} ({{ result.source }})</p>
-    {% if link %}<p><a href="{{ link }}" target="_blank" rel="noopener noreferrer">Open this site</a></p>
-    {% elif result.verdict == 'safe' %}<p>No known threats. This is not a guarantee.</p>
-    {% elif result.verdict == 'malicious' %}<p>Do not open this.</p>
-    {% else %}<p>This could not be confirmed as safe, so don't open it.</p>{% endif %}
-    {% if result.findings %}
-    <table>
-      <thead><tr><th>Source</th><th>Score</th><th>Finding</th></tr></thead>
-      <tbody>{% for finding in result.findings %}<tr><td>{{ finding.source }}</td><td>{{ finding.score|default_if_none:"None" }}</td><td>{{ finding.detail }}</td></tr>{% endfor %}</tbody>
-    </table>
-    {% endif %}
-    {% for report in reports %}<p>Employee report: <a href="{% url 'report' report.pk %}">{{ report.title }}</a></p>
-    {% empty %}<p><a href="{% url 'report_add' %}?indicator={{ result.value|urlencode:'' }}">Report this as a threat</a></p>{% endfor %}
+<div class="lookup">
+  <h1>Is it safe to open?</h1>
+  <form method="post" class="search">{% csrf_token %}
+    <label for="id_indicator">Domain, IP address, web address or file hash</label>
+    <div><input id="id_indicator" name="indicator" type="text" value="{{ form.indicator.value|default:'' }}" placeholder="example.com" maxlength="3000" autocomplete="off" autocapitalize="none" spellcheck="false" required autofocus{% if form.indicator.errors %} aria-invalid="true" aria-describedby="error"{% endif %}><button>Check</button></div>
+    {% for error in form.indicator.errors %}<p class="error" id="error">{{ error }}</p>{% endfor %}
+  </form>
+  <p class="quiet-text">Everyone here can see what you check. If your administrator set up outside sources, it is sent to them too, so don't enter private links.</p>
+</div>
+{% if result %}
+<section class="card result {{ result.verdict }}" role="status">
+  <div class="verdict">
+    <div>
+      <span class="tag {{ result.verdict }}">{{ result.verdict|capfirst }}</span>
+      <h2>{{ result.value }}</h2>
+      <p>{% if result.verdict == 'malicious' %}Do not open this.{% elif result.verdict == 'safe' %}No known threats. This is not a guarantee.{% else %}This could not be confirmed as safe, so don't open it.{% endif %}
+      {% if link %} <a href="{{ link }}" target="_blank" rel="noopener noreferrer">Open this site</a>{% endif %}</p>
+    </div>
+    {% if result.score is not None %}<div class="score"><strong>{{ result.score }}</strong> out of 100 risk<meter min="0" max="100" low="30" high="70" optimum="0" value="{{ result.score }}">{{ result.score }}</meter></div>{% endif %}
   </div>
-  {% endif %}
+  {% if result.findings %}
+  <div class="scroll"><table>
+    <thead><tr><th>Source</th><th>Risk</th><th>Finding</th></tr></thead>
+    <tbody>{% for finding in result.findings %}<tr><td>{{ finding.source }}</td><td>{{ finding.score|default_if_none:"None" }}</td><td>{{ finding.detail }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p>{{ result.detail }} ({{ result.source }})</p>{% endif %}
+  {% for report in reports %}<p>Employee report: <a href="{% url 'report' report.pk %}">{{ report.title }}</a></p>
+  {% empty %}<p><a class="button second" href="{% url 'report_add' %}?indicator={{ result.value|urlencode:'' }}">Report as a threat</a></p>{% endfor %}
 </section>
+{% endif %}
 {% endblock %}

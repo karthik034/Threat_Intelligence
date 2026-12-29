@@ -1,4 +1,3 @@
-from datetime import datetime, time, timedelta
 from functools import wraps
 
 from django.contrib import messages
@@ -7,21 +6,26 @@ from django.contrib.auth.forms import SetPasswordForm
 from django.contrib.auth.views import PasswordChangeView
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
-from django.db.models import Count, Q
+from django.db.models import Count, Q, Sum
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from . import exports, sources
-from .alerts import notify, notify_admins
-from .checker import check as check_indicator
+from . import exports, feeds, sources, stats
+from .activity import record_check, submit_report
+from .alerts import notify
+from .api import create_key
 from .checker import find_reports
 from .forms import (
-    CheckForm, CommentForm, EmployeeCreateForm, EmployeeEditForm, LogFilterForm, ReportForm, ReviewForm, RuleForm,
+    ApiKeyForm, CheckForm, CommentForm, EmployeeCreateForm, EmployeeEditForm, FeedForm, LogFilterForm, ReportForm,
+    ReviewForm, RuleForm,
 )
 from .indicators import strip_www
-from .models import Event, IndicatorType, Report, Rule, User
+from .models import Event, Feed, IndicatorType, Report, Rule, User
+from .network import client_ip
+from .queries import filter_events, visible_reports
 
 
 def admin_required(view):
@@ -41,19 +45,12 @@ def home(request):
 
 @login_required
 def check(request):
+    feeds.update_if_due()
     form = CheckForm(request.POST or None)
     context = {'form': form}
     if request.method == 'POST' and form.is_valid():
         kind, value = form.cleaned_data['indicator']
-        result = check_indicator(value)
-        Event.objects.create(
-            kind=Event.Kind.CHECK, user=request.user, username=request.user.username,
-            indicator_type=result.kind, indicator=result.value, verdict=result.verdict, score=result.score,
-            source=result.source, detail=result.detail[:255],
-            ip_address=request.META.get('REMOTE_ADDR') or None, created_at=timezone.now())
-        if result.verdict == Event.Verdict.MALICIOUS:
-            notify_admins(f'{request.user.username} checked something malicious: {result.value}',
-                          reverse('log') + '?verdict=malicious', exclude=request.user)
+        result = record_check(request.user, value, client_ip(request))
         context |= {'result': result, 'reports': find_reports(kind, value)}
         if kind != IndicatorType.HASH and result.verdict == Event.Verdict.SAFE:
             host = f'[{value}]' if ':' in value else value
@@ -71,22 +68,7 @@ def page_of(request, items):
 
 def filtered_events(request):
     form = LogFilterForm(request.GET)
-    events = Event.objects.filter(kind=Event.Kind.CHECK)
-    if form.is_valid():
-        data = form.cleaned_data
-        if data['q']:
-            events = events.filter(Q(indicator__icontains=data['q']) | Q(username__icontains=data['q']))
-        if data['verdict']:
-            events = events.filter(verdict=data['verdict'])
-        if data['kind']:
-            events = events.filter(indicator_type=data['kind'])
-        # Compared as times, because MySQL date lookups need extra time zone tables.
-        if data['start']:
-            events = events.filter(created_at__gte=timezone.make_aware(datetime.combine(data['start'], time())))
-        if data['end']:
-            events = events.filter(
-                created_at__lt=timezone.make_aware(datetime.combine(data['end'], time())) + timedelta(days=1))
-    return form, events
+    return form, filter_events(form.cleaned_data if form.is_valid() else {})
 
 
 @login_required
@@ -112,17 +94,15 @@ def failed_logins(request):
 
 @admin_required
 def dashboard(request):
-    checks = Event.objects.filter(kind=Event.Kind.CHECK)
-    counts = dict(checks.order_by().values_list('verdict').annotate(Count('id')))
+    feeds.update_if_due()
     return render(request, 'threats/dashboard.html', {
-        'verdicts': [(value, label, counts.get(value, 0)) for value, label in Event.Verdict.choices],
-        'total': sum(counts.values()),
-        'failed': Event.objects.filter(kind=Event.Kind.LOGIN_FAILED).count(),
-        'employees': User.objects.filter(is_active=True).count(),
-        'pending': Report.objects.filter(status=Report.Status.PENDING).count(),
-        'sources': sources.configured(),
-        'threats': checks.filter(verdict=Event.Verdict.MALICIOUS)[:10],
-    })
+        'data': stats.summary(request.GET.get('days')), 'sources': sources.configured(),
+        'entries': Feed.objects.filter(enabled=True).aggregate(total=Sum('entry_count'))['total'] or 0})
+
+
+@admin_required
+def dashboard_data(request):
+    return JsonResponse(stats.summary(request.GET.get('days')))
 
 
 @admin_required
@@ -211,12 +191,6 @@ def rule_delete(request, pk):
     return redirect('rules')
 
 
-def visible_reports(user):
-    """Employees see approved reports and their own. Administrators see everything."""
-    reports = Report.objects.select_related('reported_by', 'reviewed_by')
-    return reports if user.is_staff else reports.filter(Q(status=Report.Status.APPROVED) | Q(reported_by=user))
-
-
 @login_required
 def reports(request):
     items = visible_reports(request.user)
@@ -233,10 +207,7 @@ def reports(request):
 def report_add(request):
     form = ReportForm(request.POST or None, initial={'indicator': request.GET.get('indicator', '')})
     if request.method == 'POST' and form.is_valid():
-        form.instance.reported_by = request.user
-        report = form.save()
-        notify_admins(f'{request.user.username} reported a threat: {report.title}',
-                      reverse('report', args=[report.pk]), exclude=request.user)
+        report = submit_report(form, request.user)
         messages.success(request, 'Your report was sent. An administrator will review it.')
         return redirect('report', report.pk)
     return render(request, 'threats/form.html', {'form': form, 'title': 'Report a threat', 'button': 'Send report'})
@@ -319,3 +290,57 @@ def alerts(request):
         request.user.alerts.filter(read=False).update(read=True)
         return redirect('alerts')
     return render(request, 'threats/alerts.html', {'page': page_of(request, request.user.alerts.all())})
+
+
+@admin_required
+def feed_list(request):
+    form = FeedForm(request.POST or None)
+    if request.method == 'POST' and form.is_valid():
+        feed = form.save()
+        feeds.update_in_background([feed])
+        messages.success(request, f'{feed.name} was added and is being downloaded.')
+        return redirect('feeds')
+    return render(request, 'threats/feeds.html', {'form': form, 'feeds': Feed.objects.all()})
+
+
+@login_required
+def feed_events(request, pk):
+    feed = get_object_or_404(Feed, pk=pk)
+    events = feed.events.annotate(size=Count('entries')).order_by('-date', '-id')
+    return render(request, 'threats/feed.html', {'feed': feed, 'page': page_of(request, events)})
+
+
+@admin_required
+@require_POST
+def feed_action(request, pk):
+    feed = get_object_or_404(Feed, pk=pk)
+    action = request.POST.get('action')
+    if action == 'update' and feed.enabled:
+        feeds.update_in_background([feed])
+        messages.success(request, f'{feed.name} is being updated. Reload this page in a minute.')
+    elif action in ('enable', 'disable'):
+        feed.enabled = action == 'enable'
+        feed.save(update_fields=['enabled'])
+        if feed.enabled:
+            feeds.update_in_background([feed])
+        messages.success(request, f'{feed.name} was turned {"on" if feed.enabled else "off"}.')
+    return redirect('feeds')
+
+
+@login_required
+def api_keys(request):
+    form, new_key = ApiKeyForm(request.POST or None), None
+    if request.method == 'POST' and form.is_valid():
+        new_key, form = create_key(request.user, form.cleaned_data['name']), ApiKeyForm()
+    return render(request, 'threats/api.html', {
+        'form': form, 'new_key': new_key, 'keys': request.user.api_keys.all(),
+        'base': request.build_absolute_uri('/api/v1/')})
+
+
+@login_required
+@require_POST
+def api_key_delete(request, pk):
+    key = get_object_or_404(request.user.api_keys, pk=pk)
+    key.delete()
+    messages.success(request, f'The key "{key.name}" no longer works.')
+    return redirect('api_keys')

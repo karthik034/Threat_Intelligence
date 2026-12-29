@@ -6,12 +6,13 @@ from django.utils import timezone
 from .alerts import notify_admins
 from .forms import MAX_PER_ACCOUNT, WINDOW
 from .models import Event
+from .network import client_ip
 
 
 @receiver(user_login_failed)
 def record_failed_login(sender, credentials, request=None, **kwargs):
     username = str(credentials.get('username') or '')[:150]
-    ip = request.META.get('REMOTE_ADDR') or None if request else None
+    ip = client_ip(request)
     now = timezone.now()
     Event.objects.create(kind=Event.Kind.LOGIN_FAILED, username=username, ip_address=ip, created_at=now)
     failures = Event.objects.filter(

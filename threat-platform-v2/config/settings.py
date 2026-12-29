@@ -22,6 +22,8 @@ if not SECRET_KEY:
 
 DEBUG = env_bool('DEBUG')
 ALLOWED_HOSTS = [h.strip() for h in os.environ.get('ALLOWED_HOSTS', '127.0.0.1,localhost').split(',') if h.strip()]
+if env('RENDER_EXTERNAL_HOSTNAME'):  # Set by Render.
+    ALLOWED_HOSTS.append(env('RENDER_EXTERNAL_HOSTNAME'))
 
 INSTALLED_APPS = [
     'django.contrib.auth',
@@ -30,10 +32,12 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'whitenoise.runserver_nostatic',
     'django.contrib.staticfiles',
+    'django.contrib.humanize',
     'threats',
 ]
 
 MIDDLEWARE = [
+    'threats.middleware.HealthMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
@@ -60,8 +64,11 @@ TEMPLATES = [{
     ]},
 }]
 
-DB_ENGINE = os.environ.get('DB_ENGINE', 'sqlite').strip().lower()
-if DB_ENGINE == 'mysql':
+DB_ENGINE = env('DB_ENGINE', 'sqlite').lower()
+if env('DATABASE_URL'):
+    import dj_database_url
+    DATABASES = {'default': dj_database_url.parse(env('DATABASE_URL'), conn_max_age=60, conn_health_checks=True)}
+elif DB_ENGINE == 'mysql':
     import pymysql
     pymysql.install_as_MySQLdb()
     DATABASES = {'default': {
@@ -76,7 +83,9 @@ if DB_ENGINE == 'mysql':
 elif DB_ENGINE == 'sqlite':
     DATABASES = {'default': {
         'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+        'NAME': env('SQLITE_PATH') or BASE_DIR / 'db.sqlite3',
+        # Feed updates write in the background, so wait for each other instead of failing.
+        'OPTIONS': {'timeout': 20, 'transaction_mode': 'IMMEDIATE'},
     }}
 else:
     raise ImproperlyConfigured('DB_ENGINE must be sqlite or mysql.')
@@ -94,6 +103,10 @@ LOGOUT_REDIRECT_URL = 'login'
 SESSION_COOKIE_AGE = 8 * 60 * 60
 HTTPS = env_bool('HTTPS')
 SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = SECURE_SSL_REDIRECT = HTTPS
+if env_bool('BEHIND_PROXY'):
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+# Only set this when a proxy always overwrites the header. Otherwise visitors could fake their address.
+CLIENT_IP_HEADER = env('CLIENT_IP_HEADER')
 
 LANGUAGE_CODE = 'en-us'
 TIME_ZONE = os.environ.get('TIME_ZONE', 'Asia/Kolkata')
@@ -102,6 +115,7 @@ USE_TZ = True
 STATIC_URL = '/static/'
 WHITENOISE_USE_FINDERS = True
 
+AUTO_UPDATE_FEEDS = env_bool('AUTO_UPDATE_FEEDS', 'True')
 MALTIVERSE_API_KEY = env('MALTIVERSE_API_KEY')
 VIRUSTOTAL_API_KEY = env('VIRUSTOTAL_API_KEY')
 URLHAUS_AUTH_KEY = env('URLHAUS_AUTH_KEY')

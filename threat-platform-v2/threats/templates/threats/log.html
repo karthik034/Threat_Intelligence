@@ -2,7 +2,7 @@
 {% block title %}Shared log{% endblock %}
 {% block content %}
 <h1>Shared log</h1>
-<form class="filters" method="get">{{ form.as_div }}<div><button>Filter</button> <a href="{% url 'log' %}">Clear</a></div></form>
+<form class="filters" method="get">{{ form.as_div }}<div><button class="second">Filter</button> <a href="{% url 'log' %}">Clear</a></div></form>
 {% if user.is_staff %}<p><a href="{% url 'log_export' %}?{{ page.query }}">Download as CSV</a></p>{% endif %}
 <div class="scroll"><table>
   <thead><tr><th>Date</th><th>Employee</th><th>Type</th><th>Checked</th><th>Result</th><th>Score</th><th>Source</th><th>Detail</th></tr></thead>

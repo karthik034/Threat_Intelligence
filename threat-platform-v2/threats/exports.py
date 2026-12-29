@@ -1,7 +1,6 @@
 import csv
 import uuid
 
-import stix2
 from django.http import HttpResponse
 from django.utils import timezone
 
@@ -46,6 +45,7 @@ def pattern(report):
 
 def reports_stix(reports):
     """Build a STIX 2.1 bundle. Ids stay the same between exports, so other tools can update entries."""
+    import stix2
     indicators = [stix2.Indicator(
         id=f'indicator--{r.uuid}', created=r.created_at, modified=max(r.reviewed_at, r.created_at),
         name=r.title, description=r.description, pattern=pattern(r), pattern_type='stix',
