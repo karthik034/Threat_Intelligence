@@ -1,0 +1,8 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="narrow">
+  <h1>{{ title }}</h1>
+  <form method="post">{% csrf_token %}{{ form.as_div }}<button>{{ button }}</button></form>
+  {% if employee %}<p><a href="{% url 'employee_password' employee.pk %}">Reset password</a></p>{% endif %}
+</section>
+{% endblock %}

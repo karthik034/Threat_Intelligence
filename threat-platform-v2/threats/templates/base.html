@@ -1,0 +1,30 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{{ title }}{% endblock %} · Threat Intelligence Sharing Platform</title>
+<link rel="stylesheet" href="{% static 'threats/style.css' %}">
+</head>
+<body>
+<header>
+  <a class="brand" href="{% url 'home' %}">Threat Intelligence Sharing Platform</a>
+  {% if user.is_authenticated %}
+  <nav>
+    {% if not user.must_change_password %}
+    {% if user.is_staff %}<a href="{% url 'dashboard' %}">Dashboard</a>{% endif %}
+    <a href="{% url 'check' %}">Check a domain</a>
+    <a href="{% url 'log' %}">Shared log</a>
+    {% if user.is_staff %}<a href="{% url 'employees' %}">Employees</a><a href="{% url 'failed_logins' %}">Failed logins</a>{% endif %}
+    <a href="{% url 'password_change' %}">Password</a>
+    {% endif %}
+    <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="link">Log out {{ user.username }}</button></form>
+  </nav>
+  {% endif %}
+</header>
+<main>
+  {% for message in messages %}<p class="notice" role="status">{{ message }}</p>{% endfor %}
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>

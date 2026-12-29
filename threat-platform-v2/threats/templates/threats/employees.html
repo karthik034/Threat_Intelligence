@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% block title %}Employees{% endblock %}
+{% block content %}
+<h1>Employees</h1>
+<p><a class="button" href="{% url 'employee_add' %}">Add employee</a></p>
+<div class="scroll"><table>
+  <thead><tr><th>Username</th><th>Name</th><th>Department</th><th>Role</th><th>Can log in</th><th></th></tr></thead>
+  <tbody>
+  {% for person in page %}<tr><td>{{ person.username }}</td><td>{{ person.get_full_name }}</td><td>{{ person.department }}</td><td>{% if person.is_staff %}Administrator{% else %}Employee{% endif %}</td><td>{{ person.is_active|yesno:"Yes,No" }}</td><td><a href="{% url 'employee_edit' person.pk %}">Edit</a></td></tr>{% endfor %}
+  </tbody>
+</table></div>
+{% include 'threats/_pages.html' %}
+{% endblock %}

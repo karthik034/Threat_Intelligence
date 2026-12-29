@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% block title %}Failed logins{% endblock %}
+{% block content %}
+<h1>Failed logins</h1>
+<div class="scroll"><table>
+  <thead><tr><th>Date</th><th>Username tried</th><th>Address</th><th>Detail</th></tr></thead>
+  <tbody>
+  {% for event in page %}<tr><td>{{ event.created_at|date:"j M Y, H:i" }}</td><td>{{ event.username }}</td><td>{{ event.ip_address|default:"" }}</td><td>{{ event.detail }}</td></tr>
+  {% empty %}<tr><td colspan="4">No failed logins.</td></tr>{% endfor %}
+  </tbody>
+</table></div>
+{% include 'threats/_pages.html' %}
+{% endblock %}

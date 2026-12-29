@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% block title %}Check a domain{% endblock %}
+{% block content %}
+<section class="narrow">
+  <h1>Check a domain</h1>
+  <form method="post">{% csrf_token %}{{ form.as_div }}<button>Check</button></form>
+  {% if result %}
+  <div class="result {{ result.verdict }}" role="status">
+    <h2>{{ result.domain }}: {{ result.verdict }}</h2>
+    <p>{{ result.detail }}</p>
+    <p>Source: {{ result.source }}</p>
+    {% if result.verdict == 'safe' %}<p><a href="https://{{ result.domain }}" target="_blank" rel="noopener noreferrer">Open {{ result.domain }}</a></p>
+    {% elif result.verdict == 'malicious' %}<p>Do not visit this site.</p>
+    {% else %}<p>This domain could not be confirmed as safe, so don't visit it.</p>{% endif %}
+  </div>
+  {% endif %}
+</section>
+{% endblock %}
